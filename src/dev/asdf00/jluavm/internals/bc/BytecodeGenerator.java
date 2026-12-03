@@ -1,6 +1,7 @@
 package dev.asdf00.jluavm.internals.bc;
 
 import dev.asdf00.jluavm.exceptions.loading.InternalLuaLoadingError;
+import dev.asdf00.jluavm.parsing.container.Position;
 import dev.asdf00.jluavm.parsing.ir.BasicBlock;
 import dev.asdf00.jluavm.parsing.ir.ControlFlowGraph;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
@@ -48,7 +49,6 @@ public class BytecodeGenerator {
                 assert elem.getClass() == ErrorNode.class;
                 constants[bcIdx] = (ErrorNode) elem;
                 bytecode[bcIdx++] = BytecodeOperations.ERROR_NODE;
-
             }
             case 1 -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
@@ -56,7 +56,8 @@ public class BytecodeGenerator {
             }
             case 2 -> {
                 assert elem.getClass() == AssignmentNode.class;
-
+                constants[bcIdx] = (AssignmentNode) elem;
+                bytecode[bcIdx++] = BytecodeOperations.STORE_LOCAL_FROM_STACK;
             }
             case 3 -> {
                 assert elem.getClass() == CheckClosableNode.class;
@@ -68,7 +69,8 @@ public class BytecodeGenerator {
             }
             case 5 -> {
                 assert elem.getClass() == EnvAccessNode.class;
-
+                constants[bcIdx] = (EnvAccessNode) elem;
+                bytecode[bcIdx++] = BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK;
             }
             case 6 -> {
                 assert elem.getClass() == AdjustNumberOfValuesNode.class;
@@ -80,11 +82,36 @@ public class BytecodeGenerator {
             }
             case 8 -> {
                 assert elem.getClass() == FunctionCallNode.class;
+                var n = ((FunctionCallNode) elem);
+                // push args in reverse order; that way on the stack we have the following arrangement:
+                // [<.. earlier data..>; arg4; arg3; arg2; arg1; functionToCall]
+                IRElement[] parameters = n.parameters;
+                for (int i = parameters.length - 1; i >= 0; i--) {
+                    processNode(parameters[i]); // push arg
+                }
 
+                processNode(n.callable); // push func
+                constants[bcIdx] = n.parameters.length;
+                bytecode[bcIdx++] = BytecodeOperations.CALL_FUNC_N_ARGS;
             }
             case 9 -> {
                 assert elem.getClass() == OopCallNode.class;
+                var n = ((OopCallNode) elem);
+                // push args in reverse order; that way on the stack we have the following arrangement:
+                // [<.. earlier data..>; arg4; arg3; arg2; arg1; selfObjectArg; functionToCall]
+                IRElement[] parameters = n.parameters;
+                for (int i = parameters.length - 1; i >= 0; i--) {
+                    processNode(parameters[i]); // push arg
+                }
 
+                processNode(n.obj); // push self
+
+                bytecode[bcIdx++] = BytecodeOperations.STACK_DUP; // duplicate current stack element as we need to transform it into obj.func once
+                processNode(new IndexedAccessNode(Position.UNKNOWN, n.obj, n.key)); // push obj.func onto the stack
+
+                // perform actual call
+                constants[bcIdx] = n.parameters.length;
+                bytecode[bcIdx++] = BytecodeOperations.CALL_FUNC_N_ARGS;
             }
             case 10 -> {
                 assert elem.getClass() == IndexedAccessNode.class;
@@ -92,7 +119,8 @@ public class BytecodeGenerator {
             }
             case 11 -> {
                 assert elem.getClass() == LocalAccessNode.class;
-
+                constants[bcIdx] = (LocalAccessNode) elem;
+                bytecode[bcIdx++] = BytecodeOperations.LOAD_LOCAL_ONTO_STACK;
             }
             case 12 -> {
                 assert elem.getClass() == OrNode.class;
@@ -238,6 +266,10 @@ public class BytecodeGenerator {
          * Pop and discard the current stack element
          */
         public static final byte STACK_POP = 22;
+        /**
+         * Duplicate current stack element. Same as x=Pop(); Push(x); Push(x)
+         */
+        public static final byte STACK_DUP = 30;
 
         /**
          * Push current {@link #constants} element to the stack
@@ -245,5 +277,14 @@ public class BytecodeGenerator {
         public static final byte LOAD_CONSTANT = 24;
 
         public static final byte ERROR_NODE = 25;
+        public static final byte LOAD_LOCAL_ONTO_STACK = 26; // access a local variable and push it to the stack
+        public static final byte STORE_LOCAL_FROM_STACK = 27; // pop a value from the stack and store it in a local variable
+        public static final byte LOAD_ENV_VAR_ONTO_STACK = 28; // access a local variable and push it to the stack
+
+        /**
+         * Pop current element from stack. This is the function to be called. Pop the next N elements from the stack which are the arguments.
+         * N is stored in {@link #constants} at the index associated with this call operation.
+         */
+        public static final byte CALL_FUNC_N_ARGS = 29;
     }
 }

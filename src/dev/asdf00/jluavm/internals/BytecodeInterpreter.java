@@ -43,12 +43,20 @@ public class BytecodeInterpreter {
                     stack[sp] = bi_isTruthy(stack[sp]) ? LuaObject.FALSE : LuaObject.TRUE;
                     bcIdx++;
                 }
-                case BytecodeOperations.LOAD_CONSTANT -> {
-                    stack[++sp] = ((IRElement.ConstantNode) constants[bcIdx++]).data;
+                case BytecodeOperations.LOAD_CONSTANT -> stack[++sp] = ((IRElement.ConstantNode) constants[bcIdx++]).data;
+                case BytecodeOperations.ERROR_NODE -> throw new LuaError((IRElement.ErrorNode) constants[bcIdx++]);
+                case BytecodeOperations.LOAD_LOCAL_ONTO_STACK -> {
+                    stack[++sp] = ((IRElement.LocalAccessNode) constants[bcIdx++]).local.getVariable(); // TODO get the actual value as this is likely wrong
                 }
-                case BytecodeOperations.ERROR_NODE -> {
-                    throw new LuaError((IRElement.ErrorNode) constants[bcIdx++]);
+                case BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK -> {
+//                    stack[++sp] = ((IRElement.EnvAccessNode) constants[bcIdx++]).getVariable(); // TODO implement properly
+                    throw new IllegalStateException("not implemented");
                 }
+                case BytecodeOperations.STORE_LOCAL_FROM_STACK -> {
+                    //((IRElement.AssignmentNode) constants[bcIdx++]).something = stack[sp--]; // TODO implement properly
+                    throw new IllegalStateException("not implemented");
+                }
+                case BytecodeOperations.STACK_DUP -> stack[++sp] = stack[sp];
 //                case 1 -> {
 //                    // example Call
 //                    // argument count is encoded in the upper bytecode byte
