@@ -83,6 +83,7 @@ public class BytecodeGenerator {
             case 8 -> {
                 assert elem.getClass() == FunctionCallNode.class;
                 var n = ((FunctionCallNode) elem);
+                // TODO make sure argument evaluation order is fixed, because as it is its wrong
                 // push args in reverse order; that way on the stack we have the following arrangement:
                 // [<.. earlier data..>; arg4; arg3; arg2; arg1; functionToCall]
                 IRElement[] parameters = n.parameters;
@@ -97,6 +98,7 @@ public class BytecodeGenerator {
             case 9 -> {
                 assert elem.getClass() == OopCallNode.class;
                 var n = ((OopCallNode) elem);
+                // TODO make sure argument evaluation order is fixed, because as it is its wrong
                 // push args in reverse order; that way on the stack we have the following arrangement:
                 // [<.. earlier data..>; arg4; arg3; arg2; arg1; selfObjectArg; functionToCall]
                 IRElement[] parameters = n.parameters;
