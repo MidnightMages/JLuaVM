@@ -8,14 +8,19 @@ import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.parsing.ir.IRElement.*;
 
 import java.util.BitSet;
+import java.util.HashSet;
 
 public class BytecodeGenerator {
     private final ControlFlowGraph cfg;
     private final BitSet visited;
 
-    int bcIdx;
-    private short[] bytecode;
-    private Object[] constants;
+    int bcPtr;
+    private short[] bytecode; // contains instructions of the format [BytecodeOperations.*, <any amount of extra bytes depending on the instruction>]
+
+    int constantsPtr;
+    private Object[] constants; // constains constants like strings, etc. Is then references via an index stored in the bytecode array
+
+    private HashSet<SetLaterProxy> unresolvedProxies = new HashSet<>();
 
     public BytecodeGenerator(ControlFlowGraph cfg) {
         this.cfg = cfg;
@@ -25,6 +30,44 @@ public class BytecodeGenerator {
     private void generate() {
         BasicBlock curBlk = cfg.entry;
 
+    }
+
+    private void bcAppend(byte... codes) {
+        for (byte code : codes) {
+            bytecode[bcPtr++] = code;
+        }
+    }
+
+    private void bcAppendVarint(int len) {
+        if (len > 255) // TODO use 253,254,255 for length 2,3,4 bytes
+            throw new IllegalStateException("not implemented");
+        bcAppend((byte) len);
+    }
+
+    /**
+     * Provides a way of easily reserving space in the bytecode array and then setting this later.
+     *
+     * @return
+     */
+    private SetLaterProxy bcAppendVarintLater() {
+        var oldBcPtr = bcPtr;
+        bcAppend((byte) 0); // TODO this needs to be a max length int later, i.e Integer.MAX_VALUE such that we can fit all numbers
+        return new SetLaterProxy(oldBcPtr);
+    }
+
+    private void bcStoreObjectAndIndex(Object toStore) {
+        bcAppendVarint(constantsPtr);
+        constants[constantsPtr++] = toStore;
+    }
+
+    /**
+     * Special shorthand for bytecode operations that have exactly one object argument
+     *
+     * @param toStore the object  to store
+     */
+    private void bcOperationWithSingleObjectArg(byte bytecodeOperation, Object toStore) {
+        bcAppend(bytecodeOperation);
+        bcStoreObjectAndIndex(toStore);
     }
 
     private void processBlock(BasicBlock blk) {
@@ -41,14 +84,14 @@ public class BytecodeGenerator {
             var s = blk.statements.get(i);
 
         }
+        // TODO assert unresolvedProxies.size() == 0 when we are done processing the current lua function to make sure we didnt forget to resolve any such proxies
     }
 
     private void processNode(IRElement elem) {
         switch (IRElement.getElemId(elem.getClass())) {
             case 0 -> {
                 assert elem.getClass() == ErrorNode.class;
-                constants[bcIdx] = (ErrorNode) elem;
-                bytecode[bcIdx++] = BytecodeOperations.ERROR_NODE;
+                bcOperationWithSingleObjectArg(BytecodeOperations.ERROR_NODE, elem);
             }
             case 1 -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
@@ -56,8 +99,7 @@ public class BytecodeGenerator {
             }
             case 2 -> {
                 assert elem.getClass() == AssignmentNode.class;
-                constants[bcIdx] = (AssignmentNode) elem;
-                bytecode[bcIdx++] = BytecodeOperations.STORE_LOCAL_FROM_STACK;
+                bcOperationWithSingleObjectArg(BytecodeOperations.STORE_LOCAL_FROM_STACK, elem);
             }
             case 3 -> {
                 assert elem.getClass() == CheckClosableNode.class;
@@ -69,8 +111,7 @@ public class BytecodeGenerator {
             }
             case 5 -> {
                 assert elem.getClass() == EnvAccessNode.class;
-                constants[bcIdx] = (EnvAccessNode) elem;
-                bytecode[bcIdx++] = BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK;
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK, elem);
             }
             case 6 -> {
                 assert elem.getClass() == AdjustNumberOfValuesNode.class;
@@ -89,11 +130,12 @@ public class BytecodeGenerator {
                 IRElement[] parameters = n.parameters;
                 for (int i = parameters.length - 1; i >= 0; i--) {
                     processNode(parameters[i]); // push arg
+
                 }
 
                 processNode(n.callable); // push func
-                constants[bcIdx] = n.parameters.length;
-                bytecode[bcIdx++] = BytecodeOperations.CALL_FUNC_N_ARGS;
+                bcAppend(BytecodeOperations.CALL_FUNC_N_ARGS);
+                bcAppendVarint(n.parameters.length);
             }
             case 9 -> {
                 assert elem.getClass() == OopCallNode.class;
@@ -108,12 +150,12 @@ public class BytecodeGenerator {
 
                 processNode(n.obj); // push self
 
-                bytecode[bcIdx++] = BytecodeOperations.STACK_DUP; // duplicate current stack element as we need to transform it into obj.func once
+                bcAppend(BytecodeOperations.STACK_DUP); // duplicate current stack element as we need to transform it into obj.func once
                 processNode(new IndexedAccessNode(Position.UNKNOWN, n.obj, n.key)); // push obj.func onto the stack
 
                 // perform actual call
-                constants[bcIdx] = n.parameters.length;
-                bytecode[bcIdx++] = BytecodeOperations.CALL_FUNC_N_ARGS;
+                bcAppend(BytecodeOperations.CALL_FUNC_N_ARGS);
+                bcAppendVarint(n.parameters.length);
             }
             case 10 -> {
                 assert elem.getClass() == IndexedAccessNode.class;
@@ -121,40 +163,39 @@ public class BytecodeGenerator {
             }
             case 11 -> {
                 assert elem.getClass() == LocalAccessNode.class;
-                constants[bcIdx] = (LocalAccessNode) elem;
-                bytecode[bcIdx++] = BytecodeOperations.LOAD_LOCAL_ONTO_STACK;
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL_ONTO_STACK, elem);
             }
             case 12 -> {
                 assert elem.getClass() == OrNode.class;
                 var n = (OrNode) elem;
                 processNode(n.left); // compute left hand side value; if truthy, we are done; if falsy discard it, and return right hand side value
 
-                int jpmIdx = bcIdx;
-                bytecode[bcIdx++] = BytecodeOperations.BRANCH_IF_FALSY_PEEK; // branch if truthy, do not consume element
+                bcAppend(BytecodeOperations.BRANCH_IF_FALSY_PEEK); // branch if truthy, do not consume element
+                var proxy = bcAppendVarintLater(); // destination index
                 {
-                    bytecode[bcIdx++] = BytecodeOperations.STACK_POP;
+                    bcAppend(BytecodeOperations.STACK_POP);
                     processNode(n.right);
                 }
-                constants[jpmIdx] = bcIdx;
+                proxy.setValue(bcPtr);
             }
             case 13 -> {
                 assert elem.getClass() == AndNode.class;
                 var n = (AndNode) elem;
                 processNode(n.left); // compute left hand side value; if falsy, we are done; if truthy discard it, and return right hand side value
 
-                int jpmIdx = bcIdx;
-                bytecode[bcIdx++] = BytecodeOperations.BRANCH_IF_TRUTHY_PEEK; // branch if truthy, do not consume element
+                bcAppend(BytecodeOperations.BRANCH_IF_TRUTHY_PEEK); // branch if truthy, do not consume element
+                var proxy = bcAppendVarintLater(); // destination index
                 {
-                    bytecode[bcIdx++] = BytecodeOperations.STACK_POP;
+                    bcAppend(BytecodeOperations.STACK_POP);
                     processNode(n.right);
                 }
-                constants[jpmIdx] = bcIdx;
+                proxy.setValue(bcPtr);
             }
             case 14 -> {
                 assert elem.getClass() == NotNode.class;
                 var n = (NotNode) elem;
                 processNode(n.value);
-                bytecode[bcIdx++] = BytecodeOperations.LUA_NOT;
+                bcAppend(BytecodeOperations.LUA_NOT);
             }
             case 15 -> {
                 assert elem.getClass() == BinaryOperationNode.class;
@@ -163,7 +204,7 @@ public class BytecodeGenerator {
                     case DDOT, LT, LE, EQ, BOR, BXOR, BAND, SHL, SHR, ADD, SUB, MULT, DIV, FDIV, MOD, EXPONENT -> {
                         processNode(n.left);
                         processNode(n.right);
-                        bytecode[bcIdx++] = switch (n.op) {
+                        bcAppend(switch (n.op) {
                             case DDOT -> BytecodeOperations.DDOT;
                             case LT -> BytecodeOperations.LT;
                             case LE -> BytecodeOperations.LE;
@@ -181,7 +222,7 @@ public class BytecodeGenerator {
                             case MOD -> BytecodeOperations.MOD;
                             case EXPONENT -> BytecodeOperations.EXPONENT;
                             default -> throw new IllegalStateException("Unexpected value: %s".formatted(n.op));
-                        };
+                        });
                     }
                     // TODO should be able to flatten this double-switch into one by just removing the outer one at the cost of failing less fast
                     default -> throw new IllegalStateException("Binary operation %s is not implemented?".formatted(n.op));
@@ -193,24 +234,21 @@ public class BytecodeGenerator {
                 switch (n.op) {
                     case HASH, SUB, BXOR -> {
                         processNode(n.value);
-                        bytecode[bcIdx++] = switch (n.op) {
+                        bcAppend(switch (n.op) {
                             case HASH -> BytecodeOperations.UNARY_HASH;
                             case SUB -> BytecodeOperations.UNARY_SUB;
                             case BXOR -> BytecodeOperations.UNARY_BITWISE_NEGATE;
                             default -> throw new IllegalStateException("Unexpected value: %s".formatted(n.op));
-                        };
+                        });
                     }
                     // TODO should be able to flatten this double-switch into one by just removing the outer one at the cost of failing less fast
                     default -> throw new IllegalStateException("Binary operation %s is not implemented?".formatted(n.op));
                 }
-
             }
             case 17 -> {
                 assert elem.getClass() == ConstantNode.class;
                 var n = (ConstantNode) elem;
-                constants[bcIdx] = n.data;
-                bytecode[bcIdx++] = BytecodeOperations.LOAD_CONSTANT;
-
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_CONSTANT, n.data);
             }
             case 18 -> {
                 assert elem.getClass() == TableConstructionNode.class;
@@ -288,5 +326,23 @@ public class BytecodeGenerator {
          * N is stored in {@link #constants} at the index associated with this call operation.
          */
         public static final byte CALL_FUNC_N_ARGS = 29;
+    }
+
+    private final class SetLaterProxy {
+
+        private final int oldBcPtr;
+
+        public SetLaterProxy(int oldBcPtr) {
+            this.oldBcPtr = oldBcPtr;
+            unresolvedProxies.add(this);
+        }
+
+        public void setValue(int value) {
+            // TODO handle varags as in bcAppendVarint
+            if (value > 255) // TODO use 253,254,255 for length 2,3,4 bytes
+                throw new IllegalStateException("not implemented");
+            bytecode[oldBcPtr] = (byte) value;
+            unresolvedProxies.remove(this);
+        }
     }
 }
