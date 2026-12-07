@@ -8,7 +8,7 @@ import dev.asdf00.jluavm.runtime.types.LuaObject;
 
 public class BytecodeInterpreter {
 
-    public static Object runFunc(Object[] constants, short[] bc, int bcIdx, int maxStackSize, int maxLocalCnt, Object[] args) {
+    public static Object runFunc(Object[] constants, byte[] bc, int bcIdx, int maxStackSize, int maxLocalCnt, Object[] args) {
         Object[] locals = new Object[maxLocalCnt];
         Object[] stack = new Object[maxStackSize];
 
@@ -31,22 +31,38 @@ public class BytecodeInterpreter {
                 }
                 case BytecodeOperations.BRANCH_IF_TRUTHY_PEEK -> {
                     if (bi_isTruthy(stack[sp])) {
-                        bcIdx = (Integer) constants[bcIdx];
+                        bcIdx = getBcVarInt(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.BRANCH_IF_FALSY_PEEK -> {
                     if (!bi_isTruthy(stack[sp])) {
-                        bcIdx = (Integer) constants[bcIdx];
+                        bcIdx = getBcVarInt(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.LUA_NOT -> {
                     stack[sp] = bi_isTruthy(stack[sp]) ? LuaObject.FALSE : LuaObject.TRUE;
                     bcIdx++;
                 }
-                case BytecodeOperations.LOAD_CONSTANT -> stack[++sp] = ((IRElement.ConstantNode) constants[bcIdx++]).data;
-                case BytecodeOperations.ERROR_NODE -> throw new LuaError((IRElement.ErrorNode) constants[bcIdx++]);
+                case BytecodeOperations.LOAD_CONSTANT -> {
+                    bcIdx++;
+                    var constIdx = getBcVarInt(bc, bcIdx);
+                    bcIdx += getBcVarIntLength(bc, bcIdx);
+
+                    stack[++sp] = ((IRElement.ConstantNode) constants[constIdx]).data;
+                }
+                case BytecodeOperations.ERROR_NODE -> {
+                    bcIdx++;
+                    var constIdx = getBcVarInt(bc, bcIdx);
+                    bcIdx += getBcVarIntLength(bc, bcIdx);
+
+                    throw new LuaError((IRElement.ErrorNode) constants[constIdx]);
+                }
                 case BytecodeOperations.LOAD_LOCAL_ONTO_STACK -> {
-                    stack[++sp] = ((IRElement.LocalAccessNode) constants[bcIdx++]).local.getVariable(); // TODO get the actual value as this is likely wrong
+                    bcIdx++;
+                    var constIdx = getBcVarInt(bc, bcIdx);
+                    bcIdx += getBcVarIntLength(bc, bcIdx);
+
+                    stack[++sp] = ((IRElement.LocalAccessNode) constants[constIdx]).local.getVariable(); // TODO get the actual value as this is likely wrong
                 }
                 case BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK -> {
 //                    stack[++sp] = ((IRElement.EnvAccessNode) constants[bcIdx++]).getVariable(); // TODO implement properly
@@ -80,6 +96,20 @@ public class BytecodeInterpreter {
                 // ...
             }
         }
+    }
+
+    private static int getBcVarInt(byte[] bc, int bcIdx) { // TODO support 2-4 byte cases
+        var rv = (bc[bcIdx] & 0xFF);
+        if (rv > 252)
+            throw new IllegalStateException("not implemented");
+        return rv;
+    }
+
+    private static int getBcVarIntLength(byte[] bc, int bcIdx) { // TODO support 2-4 byte cases
+        var rv = (bc[bcIdx] & 0xFF);
+        if (rv > 252)
+            throw new IllegalStateException("not implemented");
+        return 1;
     }
 
     private static void handleAdd(Object[] stack, int sp) {
