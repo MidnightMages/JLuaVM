@@ -19,17 +19,23 @@ public class BytecodeGenerator {
 
     int constantsPtr;
     private Object[] constants; // constains constants like strings, etc. Is then references via an index stored in the bytecode array
+    private final Object env;
 
     private HashSet<SetLaterProxy> unresolvedProxies = new HashSet<>();
 
-    public BytecodeGenerator(ControlFlowGraph cfg) {
+    public BytecodeGenerator(ControlFlowGraph cfg, Object env) {
         this.cfg = cfg;
         this.visited = new BitSet(cfg.maxBlockId());
+        this.env = env;
     }
 
     private void generate() {
         BasicBlock curBlk = cfg.entry;
 
+    }
+
+    private void bcAppend(byte code) {
+        bytecode[bcPtr++] = code;
     }
 
     private void bcAppend(byte... codes) {
@@ -56,6 +62,7 @@ public class BytecodeGenerator {
     }
 
     private void bcStoreObjectAndIndex(Object toStore) {
+        // TODO: reuse existing constants if already part of constants array
         bcAppendVarint(constantsPtr);
         constants[constantsPtr++] = toStore;
     }
@@ -91,7 +98,7 @@ public class BytecodeGenerator {
         switch (IRElement.getElemId(elem.getClass())) {
             case 0 -> {
                 assert elem.getClass() == ErrorNode.class;
-                bcOperationWithSingleObjectArg(BytecodeOperations.ERROR_NODE, elem);
+                bcOperationWithSingleObjectArg(BytecodeOperations.RAISE_ERROR, elem);
             }
             case 1 -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
@@ -99,7 +106,29 @@ public class BytecodeGenerator {
             }
             case 2 -> {
                 assert elem.getClass() == AssignmentNode.class;
-                bcOperationWithSingleObjectArg(BytecodeOperations.STORE_LOCAL_FROM_STACK, elem);
+                AssignmentNode n = (AssignmentNode) elem;
+                // TODO: this could be either a single local set, single indexed get, or a multi-assign
+                if (n.locations.length == 1) {
+                    // single
+                    if (n.locations[0] instanceof LocalAccessNode localAccess) {
+                        // local
+                        // todo process n.expressions and adjust to 1
+                        bcAppend(BytecodeOperations.STORE_LOCAL);
+                        bcAppendVarint(0); // TODO replace with local slot idx
+                    } else if (n.locations[0] instanceof IndexedAccessNode indexedAccess) {
+                        // indexed
+                        // prepare target
+                        processNode(indexedAccess.obj);
+                        processNode(indexedAccess.key);
+                        // prepare value
+                        // todo process n.expressions and adjust to 1
+                        bcAppend(BytecodeOperations.INDEXED_SET);
+                    }
+                } else {
+                    // multi
+                    // TODO prep lefthand, prep arg1 + shuffle to prep1, prep arg2 + shuffle to prep2, ..., single assigns right-to-left
+                    // TODO use adjustToN to handle possible multivalues at the end of the expression list
+                }
             }
             case 3 -> {
                 assert elem.getClass() == CheckClosableNode.class;
@@ -111,7 +140,7 @@ public class BytecodeGenerator {
             }
             case 5 -> {
                 assert elem.getClass() == EnvAccessNode.class;
-                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK, elem);
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_CONSTANT, env);
             }
             case 6 -> {
                 assert elem.getClass() == AdjustNumberOfValuesNode.class;
@@ -134,7 +163,7 @@ public class BytecodeGenerator {
                 }
 
                 processNode(n.callable); // push func
-                bcAppend(BytecodeOperations.CALL_FUNC_N_ARGS);
+                bcAppend(BytecodeOperations.CALL_FUNC);
                 bcAppendVarint(n.parameters.length);
             }
             case 9 -> {
@@ -154,7 +183,7 @@ public class BytecodeGenerator {
                 processNode(new IndexedAccessNode(Position.UNKNOWN, n.obj, n.key)); // push obj.func onto the stack
 
                 // perform actual call
-                bcAppend(BytecodeOperations.CALL_FUNC_N_ARGS);
+                bcAppend(BytecodeOperations.CALL_FUNC);
                 bcAppendVarint(n.parameters.length);
             }
             case 10 -> {
@@ -163,7 +192,7 @@ public class BytecodeGenerator {
             }
             case 11 -> {
                 assert elem.getClass() == LocalAccessNode.class;
-                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL_ONTO_STACK, elem);
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL, elem);
             }
             case 12 -> {
                 assert elem.getClass() == OrNode.class;
@@ -235,9 +264,9 @@ public class BytecodeGenerator {
                     case HASH, SUB, BXOR -> {
                         processNode(n.value);
                         bcAppend(switch (n.op) {
-                            case HASH -> BytecodeOperations.UNARY_HASH;
+                            case HASH -> BytecodeOperations.LUA_LEN;
                             case SUB -> BytecodeOperations.UNARY_SUB;
-                            case BXOR -> BytecodeOperations.UNARY_BITWISE_NEGATE;
+                            case BXOR -> BytecodeOperations.UNARY_BIT_NEG;
                             default -> throw new IllegalStateException("Unexpected value: %s".formatted(n.op));
                         });
                     }
@@ -287,12 +316,12 @@ public class BytecodeGenerator {
 
         // ==== POP 1 VALUE FROM STACK, COMPUTE, PUSH 1 VALUE
         /**
-         * Pop the current stack element, evaluate `toPush = isTruthy(popped) ? LuaFalse : LuaTrue`, push toPush
+         * Pop the current stack element, evaluate `toPush = !isTruthy(popped)`, push toPush
          */
         public static final byte LUA_NOT = 17;
-        public static final byte UNARY_HASH = 18;
+        public static final byte LUA_LEN = 18;
         public static final byte UNARY_SUB = 19;
-        public static final byte UNARY_BITWISE_NEGATE = 20;
+        public static final byte UNARY_BIT_NEG = 20;
         // ==================================================
 
         /**
@@ -300,32 +329,64 @@ public class BytecodeGenerator {
          * is truthy, that is neither LuaNil nor LuaFalse. This operation does *not* modify the stack, at all.
          */
         public static final byte BRANCH_IF_TRUTHY_PEEK = 21;
-        public static final byte BRANCH_IF_FALSY_PEEK = 23;
+        public static final byte BRANCH_IF_FALSY_PEEK = 22;
 
         /**
          * Pop and discard the current stack element
          */
-        public static final byte STACK_POP = 22;
+        public static final byte STACK_POP = 23;
+        /**
+         * Pop and discard all stack elements
+         */
+        public static final byte STACK_CLEAR = 24;
         /**
          * Duplicate current stack element. Same as x=Pop(); Push(x); Push(x)
          */
-        public static final byte STACK_DUP = 30;
+        public static final byte STACK_DUP = 25;
+        /**
+         * Swap the top two stack elements (for OOP call)
+         */
+        public static final byte STACK_SWAP_TOP = 26;
+        /**
+         * Shuffle the top stack element downwards by n elements and move passed values up 1 spot (Multi-Assign)
+         */
+        public static final byte STACK_SHUFFLE_DOWN = 27;
 
         /**
          * Push current {@link #constants} element to the stack
          */
-        public static final byte LOAD_CONSTANT = 24;
+        public static final byte LOAD_CONSTANT = 28;
 
-        public static final byte ERROR_NODE = 25;
-        public static final byte LOAD_LOCAL_ONTO_STACK = 26; // access a local variable and push it to the stack
-        public static final byte STORE_LOCAL_FROM_STACK = 27; // pop a value from the stack and store it in a local variable
-        public static final byte LOAD_ENV_VAR_ONTO_STACK = 28; // access a local variable and push it to the stack
+        public static final byte RAISE_ERROR = 29;
+        public static final byte LOAD_LOCAL = 30; // access a local variable and push it to the stack
+        public static final byte STORE_LOCAL = 31; // pop a value from the stack and store it in a local variable
+
+        /**
+         * Same as {@link #ADJUST_TO_VAR}, with VAR=1
+         */
+        public static final byte ADJUST_TO_ONE = 32;
+        /**
+         * Take the top stack value (possibly null, possibly single value, possibly Object[]) and return VAR amount of
+         * stack values using pruning / nil-padding. (Multi-Assign)
+         */
+        public static final byte ADJUST_TO_VAR = 33;
 
         /**
          * Pop current element from stack. This is the function to be called. Pop the next N elements from the stack which are the arguments.
          * N is stored in {@link #constants} at the index associated with this call operation.
          */
-        public static final byte CALL_FUNC_N_ARGS = 29;
+        public static final byte CALL_FUNC = 34;
+
+        /**
+         * Signature: (obj, key) -> value
+         */
+        public static final byte INDEXED_GET = 35;
+        /**
+         * Signature: (obj, key, value) -> void
+         */
+        public static final byte INDEXED_SET = 36;
+
+
     }
 
     private final class SetLaterProxy {

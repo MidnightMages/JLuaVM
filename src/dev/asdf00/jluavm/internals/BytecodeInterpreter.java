@@ -4,7 +4,6 @@ import dev.asdf00.jluavm.exceptions.LuaError;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator.BytecodeOperations;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.runtime.types.LuaNil;
-import dev.asdf00.jluavm.runtime.types.LuaObject;
 
 public class BytecodeInterpreter {
 
@@ -40,7 +39,7 @@ public class BytecodeInterpreter {
                     }
                 }
                 case BytecodeOperations.LUA_NOT -> {
-                    stack[sp] = bi_isTruthy(stack[sp]) ? LuaObject.FALSE : LuaObject.TRUE;
+                    stack[sp] = !bi_isTruthy(stack[sp]);
                     bcIdx++;
                 }
                 case BytecodeOperations.LOAD_CONSTANT -> {
@@ -50,25 +49,21 @@ public class BytecodeInterpreter {
 
                     stack[++sp] = ((IRElement.ConstantNode) constants[constIdx]).data;
                 }
-                case BytecodeOperations.ERROR_NODE -> {
+                case BytecodeOperations.RAISE_ERROR -> {
                     bcIdx++;
                     var constIdx = getBcVarInt(bc, bcIdx);
                     bcIdx += getBcVarIntLength(bc, bcIdx);
 
                     throw new LuaError((IRElement.ErrorNode) constants[constIdx]);
                 }
-                case BytecodeOperations.LOAD_LOCAL_ONTO_STACK -> {
+                case BytecodeOperations.LOAD_LOCAL -> {
                     bcIdx++;
                     var constIdx = getBcVarInt(bc, bcIdx);
                     bcIdx += getBcVarIntLength(bc, bcIdx);
 
                     stack[++sp] = ((IRElement.LocalAccessNode) constants[constIdx]).local.getVariable(); // TODO get the actual value as this is likely wrong
                 }
-                case BytecodeOperations.LOAD_ENV_VAR_ONTO_STACK -> {
-//                    stack[++sp] = ((IRElement.EnvAccessNode) constants[bcIdx++]).getVariable(); // TODO implement properly
-                    throw new IllegalStateException("not implemented");
-                }
-                case BytecodeOperations.STORE_LOCAL_FROM_STACK -> {
+                case BytecodeOperations.STORE_LOCAL -> {
                     //((IRElement.AssignmentNode) constants[bcIdx++]).something = stack[sp--]; // TODO implement properly
                     throw new IllegalStateException("not implemented");
                 }
