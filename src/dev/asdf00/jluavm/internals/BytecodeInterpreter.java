@@ -28,14 +28,33 @@ public class BytecodeInterpreter {
                     sp--;
                     bcIdx++;
                 }
+                case BytecodeOperations.STACK_SWAP_TOP -> {
+                    var oldTop = stack[sp];
+                    stack[sp] = stack[sp - 1];
+                    stack[sp - 1] = oldTop;
+                    bcIdx++;
+                }
+                case BytecodeOperations.STACK_SHUFFLE_DOWN -> {
+                    int distance = getBcInt16(bc, bcIdx + 1);
+                    assert distance > 0; // 0 doesnt make any sense problably as it would be a NOP
+                    //noinspection ConstantValue
+                    if (distance > 0) {
+                        var topElement = stack[sp];
+                        for (int i = 0; i < distance; i++) {
+                            stack[sp - i] = stack[sp - i - 1];
+                        }
+                        stack[sp - distance] = topElement;
+                    }
+                    bcIdx += 3;
+                }
                 case BytecodeOperations.BRANCH_IF_TRUTHY_PEEK -> {
                     if (bi_isTruthy(stack[sp])) {
-                        bcIdx = getBcVarInt(bc, bcIdx);
+                        bcIdx = getBcInt16(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.BRANCH_IF_FALSY_PEEK -> {
                     if (!bi_isTruthy(stack[sp])) {
-                        bcIdx = getBcVarInt(bc, bcIdx);
+                        bcIdx = getBcInt16(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.LUA_NOT -> {
@@ -43,24 +62,21 @@ public class BytecodeInterpreter {
                     bcIdx++;
                 }
                 case BytecodeOperations.LOAD_CONSTANT -> {
-                    bcIdx++;
-                    var constIdx = getBcVarInt(bc, bcIdx);
-                    bcIdx += getBcVarIntLength(bc, bcIdx);
+                    var constIdx = getBcInt16(bc, bcIdx + 1);
+                    bcIdx += 3;
 
                     stack[++sp] = ((IRElement.ConstantNode) constants[constIdx]).data;
                 }
                 case BytecodeOperations.RAISE_ERROR -> {
-                    bcIdx++;
-                    var constIdx = getBcVarInt(bc, bcIdx);
-                    bcIdx += getBcVarIntLength(bc, bcIdx);
+                    var constIdx = getBcInt16(bc, bcIdx + 1);
+                    //noinspection ReassignedVariable
+                    bcIdx += 3;
 
                     throw new LuaError((IRElement.ErrorNode) constants[constIdx]);
                 }
                 case BytecodeOperations.LOAD_LOCAL -> {
-                    bcIdx++;
-                    var constIdx = getBcVarInt(bc, bcIdx);
-                    bcIdx += getBcVarIntLength(bc, bcIdx);
-
+                    var constIdx = getBcInt16(bc, bcIdx + 1);
+                    bcIdx += 3;
                     stack[++sp] = ((IRElement.LocalAccessNode) constants[constIdx]).local.getVariable(); // TODO get the actual value as this is likely wrong
                 }
                 case BytecodeOperations.STORE_LOCAL -> {
@@ -93,18 +109,9 @@ public class BytecodeInterpreter {
         }
     }
 
-    private static int getBcVarInt(byte[] bc, int bcIdx) { // TODO support 2-4 byte cases
-        var rv = (bc[bcIdx] & 0xFF);
-        if (rv > 252)
-            throw new IllegalStateException("not implemented");
-        return rv;
-    }
-
-    private static int getBcVarIntLength(byte[] bc, int bcIdx) { // TODO support 2-4 byte cases
-        var rv = (bc[bcIdx] & 0xFF);
-        if (rv > 252)
-            throw new IllegalStateException("not implemented");
-        return 1;
+    private static short getBcInt16(byte[] bc, int bcIdx) {
+        // little endian --> lowest byte first
+        return (short) ((bc[bcIdx] & 0xFF) | ((bc[bcIdx + 1] & 0xFF) << 8));
     }
 
     private static void handleAdd(Object[] stack, int sp) {

@@ -21,7 +21,7 @@ public class BytecodeGenerator {
     private Object[] constants; // constains constants like strings, etc. Is then references via an index stored in the bytecode array
     private final Object env;
 
-    private HashSet<SetLaterProxy> unresolvedProxies = new HashSet<>();
+    private HashSet<SetLaterProxyInt16> unresolvedProxies = new HashSet<>();
 
     public BytecodeGenerator(ControlFlowGraph cfg, Object env) {
         this.cfg = cfg;
@@ -32,6 +32,9 @@ public class BytecodeGenerator {
     private void generate() {
         BasicBlock curBlk = cfg.entry;
 
+
+        if (!unresolvedProxies.isEmpty())
+            throw new InternalLuaLoadingError("at least one unresolved int16 proxy remains");
     }
 
     private void bcAppend(byte code) {
@@ -44,10 +47,11 @@ public class BytecodeGenerator {
         }
     }
 
-    private void bcAppendVarint(int len) {
-        if (len > 255) // TODO use 253,254,255 for length 2,3,4 bytes
-            throw new IllegalStateException("not implemented");
-        bcAppend((byte) len);
+    private void bcAppendInt16(int len) {
+        if (len > Short.MAX_VALUE || len < Short.MIN_VALUE)
+            throw new IllegalStateException("length %d is out of range for int16 opcode".formatted(len));
+        bcAppend((byte) (len & 0x00FF));
+        bcAppend((byte) ((len & 0xFF00) >>> 8));
     }
 
     /**
@@ -55,15 +59,15 @@ public class BytecodeGenerator {
      *
      * @return
      */
-    private SetLaterProxy bcAppendVarintLater() {
+    private SetLaterProxyInt16 bcAppendInt16Later() {
         var oldBcPtr = bcPtr;
-        bcAppend((byte) 0); // TODO this needs to be a max length int later, i.e Integer.MAX_VALUE such that we can fit all numbers
-        return new SetLaterProxy(oldBcPtr);
+        bcAppendInt16(0);
+        return new SetLaterProxyInt16(oldBcPtr);
     }
 
     private void bcStoreObjectAndIndex(Object toStore) {
         // TODO: reuse existing constants if already part of constants array
-        bcAppendVarint(constantsPtr);
+        bcAppendInt16(constantsPtr);
         constants[constantsPtr++] = toStore;
     }
 
@@ -91,7 +95,6 @@ public class BytecodeGenerator {
             var s = blk.statements.get(i);
 
         }
-        // TODO assert unresolvedProxies.size() == 0 when we are done processing the current lua function to make sure we didnt forget to resolve any such proxies
     }
 
     private void processNode(IRElement elem) {
@@ -114,7 +117,7 @@ public class BytecodeGenerator {
                         // local
                         // todo process n.expressions and adjust to 1
                         bcAppend(BytecodeOperations.STORE_LOCAL);
-                        bcAppendVarint(0); // TODO replace with local slot idx
+                        bcAppendInt16(0); // TODO replace with local slot idx
                     } else if (n.locations[0] instanceof IndexedAccessNode indexedAccess) {
                         // indexed
                         // prepare target
@@ -164,7 +167,7 @@ public class BytecodeGenerator {
 
                 processNode(n.callable); // push func
                 bcAppend(BytecodeOperations.CALL_FUNC);
-                bcAppendVarint(n.parameters.length);
+                bcAppendInt16(n.parameters.length);
             }
             case 9 -> {
                 assert elem.getClass() == OopCallNode.class;
@@ -184,7 +187,7 @@ public class BytecodeGenerator {
 
                 // perform actual call
                 bcAppend(BytecodeOperations.CALL_FUNC);
-                bcAppendVarint(n.parameters.length);
+                bcAppendInt16(n.parameters.length);
             }
             case 10 -> {
                 assert elem.getClass() == IndexedAccessNode.class;
@@ -200,7 +203,7 @@ public class BytecodeGenerator {
                 processNode(n.left); // compute left hand side value; if truthy, we are done; if falsy discard it, and return right hand side value
 
                 bcAppend(BytecodeOperations.BRANCH_IF_FALSY_PEEK); // branch if truthy, do not consume element
-                var proxy = bcAppendVarintLater(); // destination index
+                var proxy = bcAppendInt16Later(); // destination index
                 {
                     bcAppend(BytecodeOperations.STACK_POP);
                     processNode(n.right);
@@ -213,7 +216,7 @@ public class BytecodeGenerator {
                 processNode(n.left); // compute left hand side value; if falsy, we are done; if truthy discard it, and return right hand side value
 
                 bcAppend(BytecodeOperations.BRANCH_IF_TRUTHY_PEEK); // branch if truthy, do not consume element
-                var proxy = bcAppendVarintLater(); // destination index
+                var proxy = bcAppendInt16Later(); // destination index
                 {
                     bcAppend(BytecodeOperations.STACK_POP);
                     processNode(n.right);
@@ -349,6 +352,7 @@ public class BytecodeGenerator {
         public static final byte STACK_SWAP_TOP = 26;
         /**
          * Shuffle the top stack element downwards by n elements and move passed values up 1 spot (Multi-Assign)
+         * Followed by a 2 byte integer specifying the distance.
          */
         public static final byte STACK_SHUFFLE_DOWN = 27;
 
@@ -389,20 +393,19 @@ public class BytecodeGenerator {
 
     }
 
-    private final class SetLaterProxy {
-
+    private final class SetLaterProxyInt16 {
         private final int oldBcPtr;
 
-        public SetLaterProxy(int oldBcPtr) {
+        public SetLaterProxyInt16(int oldBcPtr) {
             this.oldBcPtr = oldBcPtr;
             unresolvedProxies.add(this);
         }
 
         public void setValue(int value) {
-            // TODO handle varags as in bcAppendVarint
-            if (value > 255) // TODO use 253,254,255 for length 2,3,4 bytes
-                throw new IllegalStateException("not implemented");
-            bytecode[oldBcPtr] = (byte) value;
+            if (value > Short.MAX_VALUE || value < Short.MIN_VALUE)
+                throw new IllegalStateException("length %d is out of range for int16 opcode".formatted(value));
+            bytecode[oldBcPtr] = (byte) (value & 0x00FF);
+            bytecode[oldBcPtr + 1] = (byte) ((value & 0xFF00) >>> 8);
             unresolvedProxies.remove(this);
         }
     }
