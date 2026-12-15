@@ -35,7 +35,7 @@ public enum TokenType {
     SUB("-","sub", "unm"),
     MULT("*","mul"),
     DIV("/", "div"),
-    FDIV("//", "idiv"),
+    IDIV("//", "idiv"),
     MOD("%","mod"),
     HASH("#", null, "len"),
     EXPONENT("^", "pow"),

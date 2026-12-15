@@ -367,7 +367,7 @@ public class Lexer {
             case '/' -> {
                 if (input.peek() == '/') {
                     advance();
-                    yield FDIV;
+                    yield IDIV;
                 } else {
                     yield DIV;
                 }

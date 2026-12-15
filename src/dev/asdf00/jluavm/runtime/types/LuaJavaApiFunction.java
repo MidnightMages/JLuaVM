@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-public abstract non-sealed class LuaJavaApiFunction extends LuaFunction {
+public abstract non-sealed class LuaJavaApiFunction extends LuaFunctionOLD {
     public final ApiFunctionRegistry registry;
 
     public LuaJavaApiFunction(ApiFunctionRegistry registry) {

@@ -7,7 +7,7 @@ import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.exceptions.LuaLoadingException;
 import dev.asdf00.jluavm.exceptions.loading.LuaLexerException;
 import dev.asdf00.jluavm.internals.LuaVM_RT;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaJavaApiFunction;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.types.LuaObject.Types;
@@ -517,7 +517,7 @@ public class LGlobal {
                                 if (tostring.isFunction())
                                     vm.tailCall(tostring.getFunc(), arg);
                                 else
-                                    vm.callInternal(0, LuaFunction::callWithMeta, "::callWithMeta", tostring, arg);
+                                    vm.callInternal(0, LuaFunctionOLD::callWithMeta, "::callWithMeta", tostring, arg);
                                 return;
                             case 0:
                                 var rval = returned.length > 0 ? returned[0] : LuaObject.nil();

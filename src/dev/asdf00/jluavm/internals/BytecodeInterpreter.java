@@ -3,7 +3,10 @@ package dev.asdf00.jluavm.internals;
 import dev.asdf00.jluavm.exceptions.LuaError;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator.BytecodeOperations;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
-import dev.asdf00.jluavm.runtime.types.LuaNil;
+import dev.asdf00.jluavm.runtime.types.LuaMetaObject.MetaKey;
+
+import static dev.asdf00.jluavm.utils.LuaObjectHelpers.hasMeta;
+import static dev.asdf00.jluavm.utils.LuaObjectHelpers.isTruthy;
 
 public class BytecodeInterpreter {
 
@@ -48,17 +51,17 @@ public class BytecodeInterpreter {
                     bcIdx += 3;
                 }
                 case BytecodeOperations.BRANCH_IF_TRUTHY_PEEK -> {
-                    if (bi_isTruthy(stack[sp])) {
+                    if (isTruthy(stack[sp])) {
                         bcIdx = getBcInt16(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.BRANCH_IF_FALSY_PEEK -> {
-                    if (!bi_isTruthy(stack[sp])) {
+                    if (!isTruthy(stack[sp])) {
                         bcIdx = getBcInt16(bc, bcIdx);
                     }
                 }
                 case BytecodeOperations.LUA_NOT -> {
-                    stack[sp] = !bi_isTruthy(stack[sp]);
+                    stack[sp] = !isTruthy(stack[sp]);
                     bcIdx++;
                 }
                 case BytecodeOperations.LOAD_CONSTANT -> {
@@ -72,7 +75,8 @@ public class BytecodeInterpreter {
                     //noinspection ReassignedVariable
                     bcIdx += 3;
 
-                    throw new LuaError((IRElement.ErrorNode) constants[constIdx]);
+                    // TODO: put this string at constants[constIdx]: "Lua error '%s' thrown at position %s".formatted(errorNode.msg.toString(), errorNode.pos)
+                    throw new LuaError(constants[constIdx]);
                 }
                 case BytecodeOperations.LOAD_LOCAL -> {
                     var constIdx = getBcInt16(bc, bcIdx + 1);
@@ -115,7 +119,6 @@ public class BytecodeInterpreter {
     }
 
     private static void handleAdd(Object[] stack, int sp) {
-        // example Add
         Object a = stack[sp--], b = stack[sp--];
         if (a instanceof Long al) {
             if (b instanceof Long bl) {
@@ -124,6 +127,11 @@ public class BytecodeInterpreter {
                 stack[++sp] = al + bd;
             } else {
                 // meta right
+                if (hasMeta(MetaKey.ADD, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.ADD, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.ADD, a, b);
+                }
             }
         } else if (a instanceof Double ad) {
             if (b instanceof Long bl) {
@@ -132,13 +140,38 @@ public class BytecodeInterpreter {
                 stack[++sp] = ad + bd;
             } else {
                 // meta right
+                if (hasMeta(MetaKey.ADD, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.ADD, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.ADD, a, b);
+                }
             }
         } else {
             // meta left or meta right
+            if (hasMeta(MetaKey.ADD, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.ADD, a, a, b);
+            } else if (hasMeta(MetaKey.ADD, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.ADD, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.ADD, a, b);
+            }
         }
     }
 
-    private static boolean bi_isTruthy(Object o) {
-        return o != LuaNil.NIL && o != Boolean.FALSE;
+    /**
+     * This method must only be called if metaObj is confirmed to have {@code key}.
+     *
+     * @return result of the meta call adjusted to 1.
+     */
+    private static Object attemptMetaCall(MetaKey key, Object metaObj, Object... args) {
+        // todo call with meta and adjust returns to 1
+        throw new UnsupportedOperationException("not implemented");
+    }
+
+    private static String resolveSourcePos(int bcIdx) {
+        // todo: track back to source pos
+        return "unknown.pos";
     }
 }

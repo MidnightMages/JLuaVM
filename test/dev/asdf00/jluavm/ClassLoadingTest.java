@@ -3,7 +3,7 @@ package dev.asdf00.jluavm;
 import dev.asdf00.jluavm.exceptions.DelayedJavaCompilationException;
 import dev.asdf00.jluavm.internals.javac.DelayedJavaCompiler;
 import dev.asdf00.jluavm.internals.javac.LuaFunctionClassLoader;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,7 +41,7 @@ public class ClassLoadingTest {
             }""";
 
     private static Class<?> compileSimpleClass(String className) {
-        return DelayedJavaCompiler.compileAndLoad(new LuaFunctionClassLoader(LuaFunction.class.getClassLoader()),
+        return DelayedJavaCompiler.compileAndLoad(new LuaFunctionClassLoader(LuaFunctionOLD.class.getClassLoader()),
                 "dev.asdf00.jluavm.lualoaded." + className, VERY_SIMPLE_CLASS.formatted(className, className, className));
     }
 
@@ -54,7 +54,7 @@ public class ClassLoadingTest {
 
     @Test
     public void javacFailure() {
-        assertThrows(DelayedJavaCompilationException.class, () -> DelayedJavaCompiler.compileAndLoad(new LuaFunctionClassLoader(LuaFunction.class.getClassLoader()),
+        assertThrows(DelayedJavaCompilationException.class, () -> DelayedJavaCompiler.compileAndLoad(new LuaFunctionClassLoader(LuaFunctionOLD.class.getClassLoader()),
                 "dev.asdf00.jluavm.lualoaded.Fail0", "00asdf"));
     }
 

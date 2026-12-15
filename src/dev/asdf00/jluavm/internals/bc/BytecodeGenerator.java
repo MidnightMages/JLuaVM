@@ -233,7 +233,7 @@ public class BytecodeGenerator {
                 assert elem.getClass() == BinaryOperationNode.class;
                 var n = (BinaryOperationNode) elem;
                 switch (n.op) {
-                    case DDOT, LT, LE, EQ, BOR, BXOR, BAND, SHL, SHR, ADD, SUB, MULT, DIV, FDIV, MOD, EXPONENT -> {
+                    case DDOT, LT, LE, EQ, BOR, BXOR, BAND, SHL, SHR, ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT -> {
                         processNode(n.left);
                         processNode(n.right);
                         bcAppend(switch (n.op) {
@@ -250,7 +250,7 @@ public class BytecodeGenerator {
                             case SUB -> BytecodeOperations.SUB;
                             case MULT -> BytecodeOperations.MULT;
                             case DIV -> BytecodeOperations.DIV;
-                            case FDIV -> BytecodeOperations.FDIV;
+                            case IDIV -> BytecodeOperations.IDIV;
                             case MOD -> BytecodeOperations.MOD;
                             case EXPONENT -> BytecodeOperations.EXPONENT;
                             default -> throw new IllegalStateException("Unexpected value: %s".formatted(n.op));
@@ -303,7 +303,7 @@ public class BytecodeGenerator {
         public static final byte SUB = 2;
         public static final byte MULT = 3;
         public static final byte DIV = 4;
-        public static final byte FDIV = 5;
+        public static final byte IDIV = 5;
         public static final byte MOD = 6;
         public static final byte EXPONENT = 7;
         public static final byte SHL = 8;

@@ -853,7 +853,7 @@ public final class Parser {
         loop:
         for (; ; ) {
             switch (ltok) {
-                case MULT, DIV, FDIV, MOD -> {
+                case MULT, DIV, IDIV, MOD -> {
                     var op = ltok;
                     scan();
                     Position pos = cur.pos();

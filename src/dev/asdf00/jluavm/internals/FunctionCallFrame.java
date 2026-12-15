@@ -2,7 +2,7 @@ package dev.asdf00.jluavm.internals;
 
 import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.exceptions.LuaJavaError;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.LFunc;
 import dev.asdf00.jluavm.utils.ByteArrayBuilder;
@@ -15,19 +15,19 @@ import java.util.Stack;
 
 public final class FunctionCallFrame extends AbstractCallStackFrame {
     public final LuaObject[] locals;
-    public final LuaFunction lFunc;
+    public final LuaFunctionOLD lFunc;
     private final Stack<InternalCallFrame> scopes;
     public int failCnt;
     public boolean isResumable;
     public boolean isProtected;
-    public LuaFunction msgHandler;
+    public LuaFunctionOLD msgHandler;
 
     public int lastLine = -1;
     public String lastName = "?";
     public boolean tailCalled = false;
 
-    private FunctionCallFrame(DataContainer container, LuaObject[] locals, LuaFunction lFunc, Stack<InternalCallFrame> scopes,
-                              int failCnt, boolean isResumable, boolean isProtected, LuaFunction msgHandler) {
+    private FunctionCallFrame(DataContainer container, LuaObject[] locals, LuaFunctionOLD lFunc, Stack<InternalCallFrame> scopes,
+                              int failCnt, boolean isResumable, boolean isProtected, LuaFunctionOLD msgHandler) {
         super(container);
         this.locals = locals;
         this.lFunc = lFunc;
@@ -38,7 +38,7 @@ public final class FunctionCallFrame extends AbstractCallStackFrame {
         this.msgHandler = msgHandler;
     }
 
-    public FunctionCallFrame(LuaObject[] locals, LuaFunction lFunc) {
+    public FunctionCallFrame(LuaObject[] locals, LuaFunctionOLD lFunc) {
         super(0);
         this.locals = locals;
         this.lFunc = lFunc;
@@ -73,7 +73,7 @@ public final class FunctionCallFrame extends AbstractCallStackFrame {
         getTopFrame().rvals = rvals;
     }
 
-    public void asProtected(LuaFunction msgHandler) {
+    public void asProtected(LuaFunctionOLD msgHandler) {
         isProtected = true;
         this.msgHandler = msgHandler;
     }
@@ -144,12 +144,12 @@ public final class FunctionCallFrame extends AbstractCallStackFrame {
     static FunctionCallFrame deserialize(LuaObject[] objs, ByteArrayReader rdr) {
         var superData = abstractDeserialize(objs, rdr);
         LuaObject[] locals = objs[rdr.readInt()].asArray();
-        LuaFunction func = objs[rdr.readInt()].getFunc();
+        LuaFunctionOLD func = objs[rdr.readInt()].getFunc();
         int failCnt = rdr.readInt();
         boolean isResumable = rdr.readBool();
         boolean isProtected = rdr.readBool();
         int msghIdx = rdr.readInt();
-        LuaFunction msgHandler = msghIdx >= 0 ? objs[msghIdx].getFunc() : null;
+        LuaFunctionOLD msgHandler = msghIdx >= 0 ? objs[msghIdx].getFunc() : null;
 
         int lastLine = rdr.readInt();
         String lastName = objs[rdr.readInt()].getString();

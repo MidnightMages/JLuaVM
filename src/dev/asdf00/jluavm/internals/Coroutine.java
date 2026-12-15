@@ -1,11 +1,10 @@
 package dev.asdf00.jluavm.internals;
 
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.utils.ByteArrayBuilder;
 import dev.asdf00.jluavm.utils.ByteArrayReader;
 import dev.asdf00.jluavm.utils.Triple;
-import dev.asdf00.jluavm.utils.Tuple;
 
 import java.util.*;
 
@@ -30,7 +29,7 @@ public final class Coroutine {
         }
     }
 
-    public final LuaFunction rootFunc;
+    public final LuaFunctionOLD rootFunc;
     public final Stack<FunctionCallFrame> luaCallStack;
     public boolean rootFail;
     public LuaObject[] rootReturned;
@@ -43,7 +42,7 @@ public final class Coroutine {
     public Coroutine resumePreempted;
     public long preemptAt = -1;
 
-    private Coroutine(LuaFunction rootFunc, Stack<FunctionCallFrame> luaCallStack, boolean rootFail, LuaObject[] rootReturned, State state) {
+    private Coroutine(LuaFunctionOLD rootFunc, Stack<FunctionCallFrame> luaCallStack, boolean rootFail, LuaObject[] rootReturned, State state) {
         this.rootFunc = rootFunc;
         this.luaCallStack = luaCallStack;
         this.rootFail = rootFail;
@@ -55,7 +54,7 @@ public final class Coroutine {
         resumePreempted = null;
     }
 
-    public static Coroutine create(LuaFunction rootFunc) {
+    public static Coroutine create(LuaFunctionOLD rootFunc) {
         // ensure that the rootFunc has a lua object attached
         LuaObject.of(rootFunc);
         // create coroutine
@@ -87,7 +86,7 @@ public final class Coroutine {
     }
 
     public static Triple<Coroutine, LuaObject, LuaObject> deserialize(LuaObject[] objs, LuaObject self, ByteArrayReader rdr) {
-        LuaFunction func = objs[rdr.readInt()].getFunc();
+        LuaFunctionOLD func = objs[rdr.readInt()].getFunc();
         boolean fail = rdr.readBool();
         LuaObject[] returned = maybeNull(objs, rdr.readInt(), LuaObject::asArray);
         State state = State.values()[rdr.readByte()];

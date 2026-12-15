@@ -7,7 +7,7 @@ import dev.asdf00.jluavm.exceptions.LuaLoadingException;
 import dev.asdf00.jluavm.internals.Coroutine;
 import dev.asdf00.jluavm.internals.LuaVM_RT;
 import dev.asdf00.jluavm.runtime.types.AbstractGeneratedLuaFunction;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaHashMap;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.utils.*;
@@ -71,7 +71,7 @@ public class StateDeserializer {
                 }
                 case LuaObject.Types.FUNCTION -> {
                     // function
-                    objs[i] = LuaObject.of((LuaFunction) null);
+                    objs[i] = LuaObject.of((LuaFunctionOLD) null);
                     delayed[i] = cur;
                 }
                 case LuaObject.Types.USERDATA -> {

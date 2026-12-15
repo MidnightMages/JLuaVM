@@ -2,7 +2,7 @@ package dev.asdf00.jluavm.internals;
 
 import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.exceptions.LuaJavaError;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.LFunc;
 import dev.asdf00.jluavm.utils.ByteArrayBuilder;
@@ -66,7 +66,7 @@ public final class InternalCallFrame extends AbstractCallStackFrame {
         return bb.toArray();
     }
 
-    static InternalCallFrame deserialize(FunctionCallFrame parentFuncFrame, LuaFunction parentFuncObj, LuaObject[] objs, ByteArrayReader rdr) {
+    static InternalCallFrame deserialize(FunctionCallFrame parentFuncFrame, LuaFunctionOLD parentFuncObj, LuaObject[] objs, ByteArrayReader rdr) {
         DataContainer container = abstractDeserialize(objs, rdr);
         int argLen = rdr.readInt();
         LuaObject[] arguments = argLen == -1 ? null : new LuaObject[argLen];
@@ -75,10 +75,10 @@ public final class InternalCallFrame extends AbstractCallStackFrame {
         }
         String funcName = new String(rdr.readArray(rdr.remaining()), StandardCharsets.UTF_8);
 
-        LFunc callable = LuaFunction.staticLFuncs.get(funcName);
+        LFunc callable = LuaFunctionOLD.staticLFuncs.get(funcName);
         if (callable == null) {
             // recover internal scopes using reflection
-            Class<? extends LuaFunction> clazz = parentFuncObj.getClass();
+            Class<? extends LuaFunctionOLD> clazz = parentFuncObj.getClass();
             try {
                 var m = Objects.requireNonNull(clazz.getMethod(funcName, LuaVM_RT.class, LuaObject[].class, LuaObject[].class, int.class, LuaObject[].class, LuaObject[].class));
                 callable = (vm, stackFrame, args, resume, expressionStack, returned) -> {

@@ -4,7 +4,7 @@ import dev.asdf00.jluavm.api.functions.AtomicLuaFunction;
 import dev.asdf00.jluavm.runtime.types.LuaJavaApiFunction;
 import dev.asdf00.jluavm.api.functions.MixedStateFunctionRegistry;
 import dev.asdf00.jluavm.internals.LuaVM_RT;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.RTUtils;
 import dev.asdf00.jluavm.runtime.utils.Singletons;
@@ -252,7 +252,7 @@ public class LTable {
                                             vm.callExternal(1, compFunc, a, b);
                                             return;
                                         } else {
-                                            var res = LuaFunction.isLessThan(vm, 1, a, b);
+                                            var res = LuaFunctionOLD.isLessThan(vm, 1, a, b);
                                             if (res == null)
                                                 return; // wait for the resumption
                                             // or if we get the result directly, then store that
@@ -275,7 +275,7 @@ public class LTable {
                                         vm.callExternal(2, compFunc, c, d);
                                         return;
                                     } else {
-                                        var res = LuaFunction.isLessThan(vm, 2, c, d);
+                                        var res = LuaFunctionOLD.isLessThan(vm, 2, c, d);
                                         if (res == null)
                                             return; // wait for the resumption
                                         // or if we get the result directly, then store that

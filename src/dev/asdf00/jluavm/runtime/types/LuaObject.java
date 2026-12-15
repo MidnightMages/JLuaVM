@@ -772,11 +772,11 @@ public final class LuaObject {
         return (Coroutine) refVal;
     }
 
-    public LuaFunction getFunc() {
+    public LuaFunctionOLD getFunc() {
         if (!isFunction()) {
             throw new InternalLuaRuntimeError("This is not a function!");
         }
-        return (LuaFunction) refVal;
+        return (LuaFunctionOLD) refVal;
     }
 
     public LuaObject[] asArray() {
@@ -989,7 +989,7 @@ public final class LuaObject {
         return new LuaObject(new String(Base64.getDecoder().decode(val), StandardCharsets.UTF_8), 0, 0, Types.STRING);
     }
 
-    public static LuaObject of(LuaFunction val) {
+    public static LuaObject of(LuaFunctionOLD val) {
         if (val == null) {
             return new LuaObject(null, 0, 0, Types.FUNCTION);
         }

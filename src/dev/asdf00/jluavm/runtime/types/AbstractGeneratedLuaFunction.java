@@ -8,7 +8,7 @@ import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Map;
 
-public abstract non-sealed class AbstractGeneratedLuaFunction extends LuaFunction {
+public abstract non-sealed class AbstractGeneratedLuaFunction extends LuaFunctionOLD {
     public final String compilationUnit;
     public final int lineNum;
     // TODO serialize unit
@@ -19,7 +19,7 @@ public abstract non-sealed class AbstractGeneratedLuaFunction extends LuaFunctio
         this.lineNum = lineNum;
     }
 
-    protected <T extends LuaFunction> T newInnerFunction(int lineNum, Constructor<T> ctor, LuaObject... closures) {
+    protected <T extends LuaFunctionOLD> T newInnerFunction(int lineNum, Constructor<T> ctor, LuaObject... closures) {
         try {
             return ctor.newInstance(compilationUnit, lineNum, _ENV, closures);
         } catch (ReflectiveOperationException e) {

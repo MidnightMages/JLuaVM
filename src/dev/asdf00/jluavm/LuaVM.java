@@ -6,7 +6,7 @@ import dev.asdf00.jluavm.exceptions.loading.InternalLuaLoadingError;
 import dev.asdf00.jluavm.parsing.Parser;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.runtime.types.AbstractGeneratedLuaFunction;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.Singletons;
 
@@ -35,7 +35,7 @@ public abstract class LuaVM {
 
     protected final Map<String, ApiFunctionRegistry> registries;
     protected LuaObject _G = LuaObject.nil();
-    protected LuaFunction rootFunc = null;
+    protected LuaFunctionOLD rootFunc = null;
     @SuppressWarnings("unused")
     public BiConsumer<LuaVM, HookType> eventCallback = null;
 
@@ -105,11 +105,11 @@ public abstract class LuaVM {
         throw new UnsupportedOperationException();
     }
 
-    public static LuaFunction load(String code, LuaObject _ENV) throws LuaLoadingException, InternalLuaLoadingError {
+    public static LuaFunctionOLD load(String code, LuaObject _ENV) throws LuaLoadingException, InternalLuaLoadingError {
         return load("main.lua", code, _ENV);
     }
 
-    public static LuaFunction load(String chunkName, String code, LuaObject _ENV) throws LuaLoadingException, InternalLuaLoadingError {
+    public static LuaFunctionOLD load(String chunkName, String code, LuaObject _ENV) throws LuaLoadingException, InternalLuaLoadingError {
         if (_ENV == null) {
             throw new InternalLuaLoadingError("got invalid _ENV");
         }
@@ -163,9 +163,9 @@ public abstract class LuaVM {
 //        System.out.println("successfully dumped files!");
 //    }
 
-    public void withDumpedRoot(String depFile, Class<? extends LuaFunction>... jClasses) {
+    public void withDumpedRoot(String depFile, Class<? extends LuaFunctionOLD>... jClasses) {
         @SuppressWarnings("unchecked")
-        var constructors = (Constructor<? extends LuaFunction>[]) new Constructor<?>[jClasses.length];
+        var constructors = (Constructor<? extends LuaFunctionOLD>[]) new Constructor<?>[jClasses.length];
         var depts = new Field[jClasses.length];
         for (int i = 0; i < constructors.length; i++) {
             try {
@@ -224,7 +224,7 @@ public abstract class LuaVM {
             try {
                 var innerDepts = innerFunctionDependencies.get(i);
                 @SuppressWarnings("unchecked")
-                var ds = (Constructor<? extends LuaFunction>[]) new Constructor<?>[innerDepts.size()];
+                var ds = (Constructor<? extends LuaFunctionOLD>[]) new Constructor<?>[innerDepts.size()];
                 for (int j = 0; j < innerDepts.size(); j++) {
                     ds[j] = constructors[innerDepts.get(j)];
                 }

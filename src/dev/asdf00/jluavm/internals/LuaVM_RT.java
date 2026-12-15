@@ -5,13 +5,12 @@ import dev.asdf00.jluavm.api.functions.ApiFunctionRegistry;
 import dev.asdf00.jluavm.api.userdata.LuaUserData;
 import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.runtime.types.AbstractGeneratedLuaFunction;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaJavaApiFunction;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.LFunc;
 import dev.asdf00.jluavm.runtime.utils.Singletons;
 import dev.asdf00.jluavm.utils.ByteArrayBuilder;
-import dev.asdf00.jluavm.utils.Quadruple;
 import dev.asdf00.jluavm.utils.Quintuple;
 import dev.asdf00.jluavm.utils.Tuple;
 
@@ -62,7 +61,7 @@ public class LuaVM_RT extends LuaVM {
         curFuncFrame = null;
     }
 
-    public LuaVM_RT(Map<String, ApiFunctionRegistry> registries, LuaFunction rootFunc) {
+    public LuaVM_RT(Map<String, ApiFunctionRegistry> registries, LuaFunctionOLD rootFunc) {
         super(registries);
         this.rootFunc = rootFunc;
 
@@ -311,7 +310,7 @@ public class LuaVM_RT extends LuaVM {
         return luaCallStack.size() > 1 ? luaCallStack.get(luaCallStack.size() - 2).lFunc._ENV.unbox() : null;
     }
 
-    public void setProtected(LuaFunction msgHandler) {
+    public void setProtected(LuaFunctionOLD msgHandler) {
         curFuncFrame.asProtected(msgHandler);
     }
 
@@ -421,7 +420,7 @@ public class LuaVM_RT extends LuaVM {
         }
     }
 
-    public static void packArgsInto(LuaObject[] nuStackFrame, LuaFunction externalTarget, LuaObject... args) {
+    public static void packArgsInto(LuaObject[] nuStackFrame, LuaFunctionOLD externalTarget, LuaObject... args) {
         int srcArgIdx = 0;
         int srcArgElemIdx = 0;
         int dstIdx = 0;
@@ -520,7 +519,7 @@ public class LuaVM_RT extends LuaVM {
         }).get();
     }
 
-    private void setupCall(LuaFunction externalTarget, LuaObject... args) {
+    private void setupCall(LuaFunctionOLD externalTarget, LuaObject... args) {
         if (luaCallStack.size() >= MAX_LUA_STACK_SIZE) {
             currentCoroutine.rootFail = true;
             currentCoroutine.rootReturned = new LuaObject[]{LuaObject.of("stack overflow error")};
@@ -533,22 +532,22 @@ public class LuaVM_RT extends LuaVM {
         curFuncFrame = luaCallStack.push(new FunctionCallFrame(nuStackFrame, externalTarget));
     }
 
-    public void callExternal(int resume, LuaFunction externalTarget) {
+    public void callExternal(int resume, LuaFunctionOLD externalTarget) {
         callExternal(resume, externalTarget, Singletons.EMPTY_LUA_OBJ_ARRAY);
     }
 
-    public void callExternal(int resume, LuaFunction externalTarget, LuaObject... args) {
+    public void callExternal(int resume, LuaFunctionOLD externalTarget, LuaObject... args) {
         // set resume point for current function
         curFuncFrame.getTopFrame().resume = resume;
         // setup new stack frame for call
         setupCall(externalTarget, args);
     }
 
-    public void tailCall(LuaFunction externalTarget) {
+    public void tailCall(LuaFunctionOLD externalTarget) {
         tailCall(externalTarget, Singletons.EMPTY_LUA_OBJ_ARRAY);
     }
 
-    public void tailCall(LuaFunction externalTarget, LuaObject... args) {
+    public void tailCall(LuaFunctionOLD externalTarget, LuaObject... args) {
         if (luaCallStack.size() < 2 ||
                 curFuncFrame.lFunc instanceof AbstractGeneratedLuaFunction && externalTarget instanceof LuaJavaApiFunction ||
                 curFuncFrame.lFunc instanceof LuaJavaApiFunction && externalTarget instanceof AbstractGeneratedLuaFunction) {

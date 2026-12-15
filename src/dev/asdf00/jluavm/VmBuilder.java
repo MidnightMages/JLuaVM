@@ -6,10 +6,9 @@ import dev.asdf00.jluavm.exceptions.LuaLoadingException;
 import dev.asdf00.jluavm.internals.Coroutine;
 import dev.asdf00.jluavm.internals.LuaVM_RT;
 import dev.asdf00.jluavm.runtime.stdlib.*;
-import dev.asdf00.jluavm.runtime.types.LuaFunction;
+import dev.asdf00.jluavm.runtime.types.LuaFunctionOLD;
 import dev.asdf00.jluavm.runtime.types.LuaObject;
 import dev.asdf00.jluavm.runtime.utils.StateDeserializer;
-import dev.asdf00.jluavm.utils.Quadruple;
 import dev.asdf00.jluavm.utils.Quintuple;
 import dev.asdf00.jluavm.utils.Tuple;
 
@@ -60,7 +59,7 @@ public class VmBuilder {
         return new EnvVmBuilder(this).modifyEnv(modificator);
     }
 
-    public RootVmBuilder rootFunc(LuaFunction func) {
+    public RootVmBuilder rootFunc(LuaFunctionOLD func) {
         return new EnvVmBuilder(this).rootFunc(func);
     }
 
@@ -110,7 +109,7 @@ public class VmBuilder {
             return this;
         }
 
-        public RootVmBuilder rootFunc(LuaFunction func) {
+        public RootVmBuilder rootFunc(LuaFunctionOLD func) {
             return new RootVmBuilder(this, func);
         }
 
@@ -121,9 +120,9 @@ public class VmBuilder {
 
     public static class RootVmBuilder {
         EnvVmBuilder parent;
-        LuaFunction func;
+        LuaFunctionOLD func;
 
-        RootVmBuilder(EnvVmBuilder parent, LuaFunction func) {
+        RootVmBuilder(EnvVmBuilder parent, LuaFunctionOLD func) {
             this.parent = parent;
             this.func = func;
         }
