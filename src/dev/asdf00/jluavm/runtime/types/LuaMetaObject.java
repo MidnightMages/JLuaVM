@@ -34,10 +34,13 @@ public interface LuaMetaObject {
         NEWINDEX,
         CALL,
         METATABLE,
-
-        // TODO add missing meta keys
-
-        ;
+        MODE,
+        CLOSE,
+        GC,
+        TOSTRING,
+        NAME,
+        PAIRS,
+        IPAIRS;
 
         public String metaName() {
             return "__" + name().toLowerCase(Locale.ROOT);
