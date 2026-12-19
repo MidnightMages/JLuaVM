@@ -1,5 +1,6 @@
 package dev.asdf00.jluavm.internals;
 
+import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.exceptions.LuaError;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator.BytecodeOperations;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
@@ -18,7 +19,8 @@ public class BytecodeInterpreter {
         int sp = -1;
 
         while (true) {
-            switch (bc[bcIdx] & 0xFF) {
+            var bytecode = bc[bcIdx];
+            switch (bytecode) {
                 case BytecodeOperations.ADD -> {
                     handleAdd(stack, sp);
                     // total stack change
@@ -213,6 +215,7 @@ public class BytecodeInterpreter {
 //                    bcIdx = target;
 //                }
                 // ...
+                default -> throw new InternalLuaRuntimeError("unknown bytecode: %s".formatted(bytecode));
             }
         }
     }
