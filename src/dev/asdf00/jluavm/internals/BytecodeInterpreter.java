@@ -309,6 +309,140 @@ public class BytecodeInterpreter {
         }
     }
 
+    private static void handleLt(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = al < bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = al < bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.LT, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.LT, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LT, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = ad < bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = ad < bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.LT, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.LT, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LT, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.LT, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.LT, a, a, b);
+            } else if (hasMeta(MetaKey.LT, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.LT, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LT, a, b);
+            }
+        }
+    }
+
+    private static void handleLe(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = al <= bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = al <= bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.LE, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.LE, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LE, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = ad <= bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = ad <= bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.LE, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.LE, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LE, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.LE, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.LE, a, a, b);
+            } else if (hasMeta(MetaKey.LE, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.LE, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.LE, a, b);
+            }
+        }
+    }
+
+    private static void handleEq(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+
+        if (a == b) {
+            stack[++sp] = true;
+            return;
+        }
+
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = (al.longValue() == bl.longValue());
+            } else if (b instanceof Double bd) {
+                //noinspection UnnecessaryUnboxing
+                stack[++sp] = (al.doubleValue() == bd.doubleValue());
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.EQ, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.EQ, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.EQ, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                //noinspection UnnecessaryUnboxing
+                stack[++sp] = (ad.doubleValue() == bl.doubleValue());
+            } else if (b instanceof Double bd) {
+                stack[++sp] = (ad.doubleValue() == bd.doubleValue());
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.EQ, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.EQ, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.EQ, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.EQ, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.EQ, a, a, b);
+            } else if (hasMeta(MetaKey.EQ, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.EQ, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.EQ, a, b);
+            }
+        }
+    }
+
     private static void handleMul(Object[] stack, int sp) {
         Object a = stack[sp--], b = stack[sp--];
         if (a instanceof Long al) {
