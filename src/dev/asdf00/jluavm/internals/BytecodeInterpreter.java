@@ -20,8 +20,112 @@ public class BytecodeInterpreter {
         while (true) {
             switch (bc[bcIdx] & 0xFF) {
                 case BytecodeOperations.ADD -> {
-                    // example Add
                     handleAdd(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.SUB -> {
+                    handleSub(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.MULT -> {
+                    handleMul(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.DIV -> {
+                    handleDiv(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.IDIV -> {
+                    handleIDiv(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.MOD -> {
+                    handleMod(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.EXPONENT -> {
+                    handleExponent(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.SHL -> {
+                    handleShl(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.SHR -> {
+                    handleShr(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.BOR -> {
+                    handleBor(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.BXOR -> {
+                    handleBxor(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.BAND -> {
+                    handleBand(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.DDOT -> {
+                    handleDdot(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.LT -> {
+                    handleLt(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.LE -> {
+                    handleLe(stack, sp);
+                    // total stack change
+                    sp -= 1;
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.EQ -> {
+                    handleEq(stack, sp);
                     // total stack change
                     sp -= 1;
                     // total movement
@@ -118,6 +222,9 @@ public class BytecodeInterpreter {
         return (short) ((bc[bcIdx] & 0xFF) | ((bc[bcIdx + 1] & 0xFF) << 8));
     }
 
+    // =====================================================================
+    // ==================== BEGIN DUPLICATED BINARY OPS ====================
+    // =====================================================================
     private static void handleAdd(Object[] stack, int sp) {
         Object a = stack[sp--], b = stack[sp--];
         if (a instanceof Long al) {
@@ -159,6 +266,278 @@ public class BytecodeInterpreter {
             }
         }
     }
+
+    private static void handleSub(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = al - bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = al - bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.SUB, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.SUB, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.SUB, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = ad - bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = ad - bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.SUB, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.SUB, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.SUB, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.SUB, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.SUB, a, a, b);
+            } else if (hasMeta(MetaKey.SUB, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.SUB, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.SUB, a, b);
+            }
+        }
+    }
+
+    private static void handleMul(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = al * bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = al * bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.MUL, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.MUL, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MUL, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = ad * bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = ad * bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.MUL, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.MUL, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MUL, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.MUL, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.MUL, a, a, b);
+            } else if (hasMeta(MetaKey.MUL, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.MUL, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MUL, a, b);
+            }
+        }
+    }
+
+    private static void handleDiv(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = (double) al / (double) bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = (double) al / bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.DIV, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.DIV, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.DIV, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = ad / (double) bl;
+            } else if (b instanceof Double bd) {
+                stack[++sp] = ad / bd;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.DIV, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.DIV, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.DIV, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.DIV, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.DIV, a, a, b);
+            } else if (hasMeta(MetaKey.DIV, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.DIV, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.DIV, a, b);
+            }
+        }
+    }
+
+    private static void handleIDiv(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = Math.floorDiv(al, bl);
+            } else if (b instanceof Double bd) {
+                stack[++sp] = Math.floor((double) al / bd);
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.IDIV, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.IDIV, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.IDIV, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = Math.floor(ad / (double) bl);
+            } else if (b instanceof Double bd) {
+                stack[++sp] = Math.floor(ad / bd);
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.IDIV, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.IDIV, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.IDIV, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.IDIV, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.IDIV, a, a, b);
+            } else if (hasMeta(MetaKey.IDIV, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.IDIV, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.IDIV, a, b);
+            }
+        }
+    }
+
+    private static void handleMod(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = Math.floorMod(al, bl);
+            } else if (b instanceof Double bd) {
+                double m = ((double) al) % bd;
+                if (m > 0 ? al < 0 : (m < 0 && bd != m)) {
+                    // Lua reference semantics: fmod, then move the result to the sign of the divisor
+                    m += bd;
+                }
+                stack[++sp] = m;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.MOD, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.MOD, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MOD, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                double m = ad % ((double) bl);
+                if (m > 0 ? ad < 0 : (m < 0 && bl != m)) {
+                    // Lua reference semantics: fmod, then move the result to the sign of the divisor
+                    m += bl;
+                }
+                stack[++sp] = m;
+            } else if (b instanceof Double bd) {
+                double m = ad % bd;
+                if (m > 0 ? ad < 0 : (m < 0 && bd != m)) {
+                    // Lua reference semantics: fmod, then move the result to the sign of the divisor
+                    m += bd;
+                }
+                stack[++sp] = m;
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.MOD, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.MOD, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MOD, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.MOD, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.MOD, a, a, b);
+            } else if (hasMeta(MetaKey.MOD, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.MOD, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.MOD, a, b);
+            }
+        }
+    }
+
+
+    private static void handleExponent(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al) {
+            if (b instanceof Long bl) {
+                stack[++sp] = Math.pow(al, bl);
+            } else if (b instanceof Double bd) {
+                stack[++sp] = Math.pow(al, bd);
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.POW, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.POW, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.POW, a, b);
+                }
+            }
+        } else if (a instanceof Double ad) {
+            if (b instanceof Long bl) {
+                stack[++sp] = Math.pow(ad, bl);
+            } else if (b instanceof Double bd) {
+                stack[++sp] = Math.pow(ad, bd);
+            } else {
+                // meta right
+                if (hasMeta(MetaKey.POW, b)) {
+                    stack[++sp] = attemptMetaCall(MetaKey.POW, b, a, b);
+                } else {
+                    throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.POW, a, b);
+                }
+            }
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.POW, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.POW, a, a, b);
+            } else if (hasMeta(MetaKey.POW, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.POW, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.POW, a, b);
+            }
+        }
+    }
+
+    // =====================================================================
+    // ===================== END DUPLICATED BINARY OPS =====================
+    // =====================================================================
 
     /**
      * This method must only be called if metaObj is confirmed to have {@code key}.
