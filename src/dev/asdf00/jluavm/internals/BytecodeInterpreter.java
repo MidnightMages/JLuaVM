@@ -5,6 +5,7 @@ import dev.asdf00.jluavm.exceptions.LuaError;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator.BytecodeOperations;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.runtime.types.LuaMetaObject.MetaKey;
+import dev.asdf00.jluavm.runtime.types.LuaTable;
 
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.hasMeta;
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.isTruthy;
@@ -194,6 +195,45 @@ public class BytecodeInterpreter {
                     throw new IllegalStateException("not implemented");
                 }
                 case BytecodeOperations.STACK_DUP -> stack[++sp] = stack[sp];
+                case BytecodeOperations.LUA_LEN -> {
+                    handleLen(stack, sp);
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.UNARY_SUB -> {
+                    handleUnm(stack, sp);
+                    // total movement
+                    bcIdx++;
+
+                }
+                case BytecodeOperations.UNARY_BIT_NEG -> {
+                    handleBnot(stack, sp);
+                    // total movement
+                    bcIdx++;
+                }
+                case BytecodeOperations.STACK_CLEAR -> {
+                    sp = -1;
+                }
+                case BytecodeOperations.ADJUST_TO_ONE -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.ADJUST_TO_VAR -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.CALL_FUNC -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.INDEXED_GET -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.INDEXED_SET -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
 //                case 1 -> {
 //                    // example Call
 //                    // argument count is encoded in the upper bytecode byte
@@ -822,6 +862,57 @@ public class BytecodeInterpreter {
                 stack[++sp] = attemptMetaCall(MetaKey.CONCAT, b, a, b);
             } else {
                 throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.CONCAT, a, b);
+            }
+        }
+    }
+
+    private static void handleLen(Object[] stack, int sp) {
+        Object a = stack[sp--];
+        if (a instanceof String as) {
+            stack[++sp] = as.length();
+        } else if (a instanceof LuaTable tbl) {
+            stack[++sp] = tbl.length();
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.LEN, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.LEN, a, a);
+            } else {
+                throw LuaError.unaryOpType(resolveSourcePos(-1), MetaKey.LEN, a);
+            }
+        }
+    }
+
+    private static void handleUnm(Object[] stack, int sp) {
+        Object a = stack[sp--];
+        if (a instanceof Long al) {
+            stack[++sp] = -al;
+        } else if (a instanceof Double ad) {
+            stack[++sp] = -ad;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.UNM, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.UNM, a, a);
+            } else {
+                throw LuaError.unaryOpType(resolveSourcePos(-1), MetaKey.UNM, a);
+            }
+        }
+    }
+
+    private static void handleBnot(Object[] stack, int sp) {
+        Object a = stack[sp--];
+        if (a instanceof Long al) {
+            stack[++sp] = ~al;
+        } else if (a instanceof Double ad) {
+            stack[++sp] = ~getIntegerRepresentationOrThrow(ad);
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.BNOT, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.BNOT, a, a);
+            } else {
+                throw LuaError.unaryOpType(resolveSourcePos(-1), MetaKey.BNOT, a);
             }
         }
     }
