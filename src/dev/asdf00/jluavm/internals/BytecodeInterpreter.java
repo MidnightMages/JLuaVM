@@ -629,7 +629,6 @@ public class BytecodeInterpreter {
         }
     }
 
-
     private static void handleExponent(Object[] stack, int sp) {
         Object a = stack[sp--], b = stack[sp--];
         if (a instanceof Long al) {
@@ -668,6 +667,127 @@ public class BytecodeInterpreter {
                 stack[++sp] = attemptMetaCall(MetaKey.POW, b, a, b);
             } else {
                 throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.POW, a, b);
+            }
+        }
+    }
+
+    private static Long getIntegerRepresentationOrThrow(Double x) {
+        if (x < Long.MIN_VALUE || x > Long.MAX_VALUE)
+            throw new LuaError("number has no integer representation");
+
+        var rv = x.longValue();
+        if ((double) rv == (double) x)
+            return rv;
+
+        throw new LuaError("number has no integer representation");
+    }
+
+    private static void handleShl(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al && b instanceof Long bl) {
+            stack[++sp] = al << bl;
+        } else if ((a instanceof Double || a instanceof Long) && (b instanceof Double || b instanceof Long)) {
+            long convertedA = (a instanceof Double ad) ? getIntegerRepresentationOrThrow(ad) : (long) a;
+            long convertedB = (b instanceof Double bd) ? getIntegerRepresentationOrThrow(bd) : (long) b;
+            stack[++sp] = convertedA << convertedB;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.SHL, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.SHL, a, a, b);
+            } else if (hasMeta(MetaKey.SHL, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.SHL, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.SHL, a, b);
+            }
+        }
+    }
+
+    private static void handleShr(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al && b instanceof Long bl) {
+            stack[++sp] = al >>> bl;
+        } else if ((a instanceof Double || a instanceof Long) && (b instanceof Double || b instanceof Long)) {
+            long convertedA = (a instanceof Double ad) ? getIntegerRepresentationOrThrow(ad) : (long) a;
+            long convertedB = (b instanceof Double bd) ? getIntegerRepresentationOrThrow(bd) : (long) b;
+            stack[++sp] = convertedA >>> convertedB;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.SHR, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.SHR, a, a, b);
+            } else if (hasMeta(MetaKey.SHR, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.SHR, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.SHR, a, b);
+            }
+        }
+    }
+
+    private static void handleBor(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al && b instanceof Long bl) {
+            stack[++sp] = al | bl;
+        } else if ((a instanceof Double || a instanceof Long) && (b instanceof Double || b instanceof Long)) {
+            long convertedA = (a instanceof Double ad) ? getIntegerRepresentationOrThrow(ad) : (long) a;
+            long convertedB = (b instanceof Double bd) ? getIntegerRepresentationOrThrow(bd) : (long) b;
+            stack[++sp] = convertedA | convertedB;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.BOR, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.BOR, a, a, b);
+            } else if (hasMeta(MetaKey.BOR, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.BOR, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.BOR, a, b);
+            }
+        }
+    }
+
+    private static void handleBxor(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al && b instanceof Long bl) {
+            stack[++sp] = al ^ bl;
+        } else if ((a instanceof Double || a instanceof Long) && (b instanceof Double || b instanceof Long)) {
+            long convertedA = (a instanceof Double ad) ? getIntegerRepresentationOrThrow(ad) : (long) a;
+            long convertedB = (b instanceof Double bd) ? getIntegerRepresentationOrThrow(bd) : (long) b;
+            stack[++sp] = convertedA ^ convertedB;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.BXOR, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.BXOR, a, a, b);
+            } else if (hasMeta(MetaKey.BXOR, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.BXOR, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.BXOR, a, b);
+            }
+        }
+    }
+
+    private static void handleBand(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof Long al && b instanceof Long bl) {
+            stack[++sp] = al & bl;
+        } else if ((a instanceof Double || a instanceof Long) && (b instanceof Double || b instanceof Long)) {
+            long convertedA = (a instanceof Double ad) ? getIntegerRepresentationOrThrow(ad) : (long) a;
+            long convertedB = (b instanceof Double bd) ? getIntegerRepresentationOrThrow(bd) : (long) b;
+            stack[++sp] = convertedA & convertedB;
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.BAND, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.BAND, a, a, b);
+            } else if (hasMeta(MetaKey.BAND, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.BAND, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.BAND, a, b);
             }
         }
     }
