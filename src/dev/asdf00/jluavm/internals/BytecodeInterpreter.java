@@ -672,6 +672,40 @@ public class BytecodeInterpreter {
         }
     }
 
+    private static void handleDdot(Object[] stack, int sp) {
+        Object a = stack[sp--], b = stack[sp--];
+        if (a instanceof String as && b instanceof String bs) { // string..string
+            stack[++sp] = as + bs;
+        } else if (a instanceof Long al && b instanceof String bs) { // long..string
+            stack[++sp] = al + bs;
+        } else if (a instanceof Double ad && b instanceof String bs) { // double..string
+            stack[++sp] = ad + bs;
+        } else if (a instanceof String as && b instanceof Long bl) { // string..long
+            stack[++sp] = as + bl;
+        } else if (a instanceof String as && b instanceof Double bd) { // string..double
+            stack[++sp] = as + bd;
+        } else if (a instanceof Long al && b instanceof Long bl) { // long..long
+            stack[++sp] = "%s%s".formatted(al, bl);
+        } else if (a instanceof Long al && b instanceof Double bd) { // long..double
+            stack[++sp] = "%s%s".formatted(al, bd);
+        } else if (a instanceof Double ad && b instanceof Long bl) { // double..long
+            stack[++sp] = "%s%s".formatted(ad, bl);
+        } else if (a instanceof Double ad && b instanceof Double bd) { // double..double
+            stack[++sp] = "%s%s".formatted(ad, bd);
+        } else {
+            // meta left or meta right
+            if (hasMeta(MetaKey.CONCAT, a)) {
+                // meta left
+                stack[++sp] = attemptMetaCall(MetaKey.CONCAT, a, a, b);
+            } else if (hasMeta(MetaKey.CONCAT, b)) {
+                // meta right
+                stack[++sp] = attemptMetaCall(MetaKey.CONCAT, b, a, b);
+            } else {
+                throw LuaError.binaryOpType(resolveSourcePos(-1), MetaKey.CONCAT, a, b);
+            }
+        }
+    }
+
     // =====================================================================
     // ===================== END DUPLICATED BINARY OPS =====================
     // =====================================================================
