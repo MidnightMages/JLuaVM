@@ -38,7 +38,8 @@ public class BytecodeGenerator {
         constants = new Object[8];
         this.env = env;
         blockStarts = new int[cfg.blocks.size()];
-        jumpFixups = new Tuple<?>[cfg.blocks.size()];
+        //noinspection unchecked
+        jumpFixups = (Tuple<SetLaterProxyInt16, SetLaterProxyInt16>[]) new Tuple<?, ?>[cfg.blocks.size()];
         unresolvedProxies = new HashSet<>();
     }
 
