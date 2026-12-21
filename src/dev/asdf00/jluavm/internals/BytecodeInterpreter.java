@@ -250,9 +250,9 @@ public class BytecodeInterpreter {
                     throw new IllegalStateException("not implemented");
 
                 }
-                case BytecodeOperations.JUMP -> {
-                    throw new IllegalStateException("not implemented");
-
+                case BytecodeOperations.JUMP_REL -> {
+                    var jumpOffset = getBcInt16(bc, bcIdx + 1);
+                    bcIdx += jumpOffset; // +3 would be a nop, +0 is an endless loop
                 }
 //                case 1 -> {
 //                    // example Call

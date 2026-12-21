@@ -4,7 +4,7 @@ import dev.asdf00.jluavm.runtime.types.LuaMetaObject.MetaKey;
 
 import java.util.Locale;
 
-import static dev.asdf00.jluavm.utils.LuaObjectHelpers.*;
+import static dev.asdf00.jluavm.utils.LuaObjectHelpers.typeOf;
 
 public class LuaError extends RuntimeException {
     private final Object errorValue;
@@ -19,6 +19,6 @@ public class LuaError extends RuntimeException {
     }
 
     public static LuaError unaryOpType(String pos, MetaKey op, Object arg) {
-        return new LuaError("lua: %s: attempt to %s a '%s'".formatted(pos, op.name().toLowerCase(Locale.ROOT), typeOf(arg));
+        return new LuaError("lua: %s: attempt to %s a '%s'".formatted(pos, op.name().toLowerCase(Locale.ROOT), typeOf(arg)));
     }
 }

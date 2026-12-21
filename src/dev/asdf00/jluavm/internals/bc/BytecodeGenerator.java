@@ -110,11 +110,11 @@ public class BytecodeGenerator {
                 if (visited.get(succ.id)) {
                     // this is a backwards jump, we can instantly resolve that jump
                     assert succ.backEdgePredecessors.contains(blk);
-                    bcAppend(BytecodeOperations.JUMP);
+                    bcAppend(BytecodeOperations.JUMP_REL);
                     bcAppendInt16(blockStarts[succ.id] - blockStarts[blk.id]);
                 } else if (succ.predecessors.stream().anyMatch(b -> !visited.get(b.id))) {
                     // if we jump into a block we do not immediately generate, we generate a placeholder
-                    bcAppend(BytecodeOperations.JUMP);
+                    bcAppend(BytecodeOperations.JUMP_REL);
                     jumpFixups[blk.id] = new Tuple(bcAppendInt16Later(), null);
                 } else {
                     // this is a fallthrough, we need no jump here
@@ -133,7 +133,7 @@ public class BytecodeGenerator {
                     trueBranchFixup = null;
                 } else {
                     // we generate a trampoline
-                    bcAppend(BytecodeOperations.JUMP);
+                    bcAppend(BytecodeOperations.JUMP_REL);
                     trueBranchFixup = bcAppendInt16Later();
                 }
                 jumpFixups[blk.id] = new Tuple<>(falseBranchFixup, trueBranchFixup);
@@ -493,7 +493,7 @@ public class BytecodeGenerator {
          */
         public static final byte WRAP_INTO_MULTIVAL = 39;
 
-        public static final byte JUMP = 40;
+        public static final byte JUMP_REL = 40;
 
         public static final byte BRANCH_IF_FALSY = 41;
 
