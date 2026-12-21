@@ -7,13 +7,10 @@ import dev.asdf00.jluavm.parsing.ir.ControlFlowGraph;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.parsing.ir.IRElement.*;
 import dev.asdf00.jluavm.parsing.ir.Terminator;
-import dev.asdf00.jluavm.utils.ByteArrayBuilder;
 import dev.asdf00.jluavm.utils.Tuple;
 
-import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.HashMap;
 import java.util.HashSet;
 
 public class BytecodeGenerator {
@@ -97,7 +94,7 @@ public class BytecodeGenerator {
         // TODO: handle closables
         switch (blk.terminator()) {
             case Terminator.Return ret -> {
-                for(var rv : ret.values) {
+                for (var rv : ret.values) {
                     processNode(rv);
                 }
                 if (ret.values.length == 0) {
@@ -127,7 +124,7 @@ public class BytecodeGenerator {
             }
             case Terminator.Branch brn -> {
                 processNode(brn.condition);
-                bcAppend(BytecodeOperations.BRANCH_IF_FALSE);
+                bcAppend(BytecodeOperations.BRANCH_IF_FALSY);
                 SetLaterProxyInt16 falseBranchFixup = bcAppendInt16Later();
                 final SetLaterProxyInt16 trueBranchFixup;
                 // TODO: canonicalize the cfg to a non-empty true branch, then we ALWAYS fall through
@@ -498,7 +495,7 @@ public class BytecodeGenerator {
 
         public static final byte JUMP = 40;
 
-        public static final byte BRANCH_IF_FALSE = 41;
+        public static final byte BRANCH_IF_FALSY = 41;
 
     }
 

@@ -167,6 +167,11 @@ public class BytecodeInterpreter {
                         bcIdx = getBcInt16(bc, bcIdx);
                     }
                 }
+                case BytecodeOperations.BRANCH_IF_FALSY -> {
+                    if (!isTruthy(stack[sp--])) {
+                        bcIdx = getBcInt16(bc, bcIdx);
+                    }
+                }
                 case BytecodeOperations.LUA_NOT -> {
                     stack[sp] = !isTruthy(stack[sp]);
                     bcIdx++;
@@ -234,6 +239,18 @@ public class BytecodeInterpreter {
 
                 }
                 case BytecodeOperations.INDEXED_SET -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.RETURN -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.WRAP_INTO_MULTIVAL -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
+                case BytecodeOperations.JUMP -> {
                     throw new IllegalStateException("not implemented");
 
                 }
