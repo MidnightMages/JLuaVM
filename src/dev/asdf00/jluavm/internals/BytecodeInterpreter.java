@@ -247,8 +247,32 @@ public class BytecodeInterpreter {
 
                 }
                 case BytecodeOperations.WRAP_INTO_MULTIVAL -> {
-                    throw new IllegalStateException("not implemented");
+                    var itemCount = getBcInt16(bc, bcIdx + 1);
+                    bcIdx += 3;
 
+                    assert itemCount > 1; // itemCount==0 would break some of the code below, so would need a special case. 1 shouuld be fine
+                    // top item size: null -> 0; obj[] -> size of that; otherwise 1
+                    var topElement = stack[sp];
+                    var topItemSize = topElement == null ? 0 : (topElement instanceof Object[] arr ? arr.length : 1);
+                    var resultingArray = new Object[itemCount - 1 + topItemSize];
+                    int writtenCount = 0;
+
+                    for (int i = sp - itemCount - 1; i < sp; i++) {
+                        resultingArray[writtenCount++] = stack[i];
+                    }
+
+                    if (topElement instanceof Object[] arr) {
+                        //noinspection ForLoopReplaceableByForEach
+                        for (int j = 0; j < arr.length; j++) {
+                            resultingArray[writtenCount++] = arr[j];
+                        }
+                    } else if (topElement != null) {
+                        resultingArray[writtenCount++] = topElement;
+                    }
+
+                    assert writtenCount == resultingArray.length; // we should write all spots otherwise something went wrong
+                    sp -= itemCount;
+                    stack[++sp] = resultingArray;
                 }
                 case BytecodeOperations.JUMP_REL -> {
                     var jumpOffset = getBcInt16(bc, bcIdx + 1);
