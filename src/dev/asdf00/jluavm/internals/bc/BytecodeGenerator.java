@@ -6,68 +6,62 @@ import dev.asdf00.jluavm.parsing.ir.BasicBlock;
 import dev.asdf00.jluavm.parsing.ir.ControlFlowGraph;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.parsing.ir.IRElement.*;
+import dev.asdf00.jluavm.parsing.ir.Terminator;
+import dev.asdf00.jluavm.utils.ByteArrayBuilder;
+import dev.asdf00.jluavm.utils.Tuple;
 
+import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.HashSet;
 
 public class BytecodeGenerator {
+    private static final int U_SHORT_MAX = 0x8000;
+
     private final ControlFlowGraph cfg;
     private final BitSet visited;
 
     int bcPtr;
-    private short[] bytecode; // contains instructions of the format [BytecodeOperations.*, <any amount of extra bytes depending on the instruction>]
-
+    private byte[] bytecode; // contains instructions of the format [BytecodeOperations.*, <any amount of extra bytes depending on the instruction>]
     int constantsPtr;
     private Object[] constants; // constains constants like strings, etc. Is then references via an index stored in the bytecode array
     private final Object env;
 
-    private HashSet<SetLaterProxyInt16> unresolvedProxies = new HashSet<>();
+    private final int[] blockStarts;
+    private final Tuple<SetLaterProxyInt16, SetLaterProxyInt16>[] jumpFixups;
+    private final HashSet<SetLaterProxyInt16> unresolvedProxies;
 
     public BytecodeGenerator(ControlFlowGraph cfg, Object env) {
         this.cfg = cfg;
         this.visited = new BitSet(cfg.maxBlockId());
+        bcPtr = 0;
+        bytecode = new byte[16];
+        constantsPtr = 0;
+        constants = new Object[8];
         this.env = env;
+        blockStarts = new int[cfg.blocks.size()];
+        jumpFixups = new Tuple<?>[cfg.blocks.size()];
+        unresolvedProxies = new HashSet<>();
     }
 
-    private void generate() {
-        BasicBlock curBlk = cfg.entry;
-
-
-        if (!unresolvedProxies.isEmpty())
+    private byte[] generate() {
+        processBlock(cfg.entry);
+        if (!unresolvedProxies.isEmpty()) {
             throw new InternalLuaLoadingError("at least one unresolved int16 proxy remains");
-    }
-
-    private void bcAppend(byte code) {
-        bytecode[bcPtr++] = code;
-    }
-
-    private void bcAppend(byte... codes) {
-        for (byte code : codes) {
-            bytecode[bcPtr++] = code;
         }
-    }
-
-    private void bcAppendInt16(int len) {
-        if (len > Short.MAX_VALUE || len < Short.MIN_VALUE)
-            throw new IllegalStateException("length %d is out of range for int16 opcode".formatted(len));
-        bcAppend((byte) (len & 0x00FF));
-        bcAppend((byte) ((len & 0xFF00) >>> 8));
-    }
-
-    /**
-     * Provides a way of easily reserving space in the bytecode array and then setting this later.
-     *
-     * @return
-     */
-    private SetLaterProxyInt16 bcAppendInt16Later() {
-        var oldBcPtr = bcPtr;
-        bcAppendInt16(0);
-        return new SetLaterProxyInt16(oldBcPtr);
+        return bcPtr == bytecode.length ? bytecode : Arrays.copyOf(bytecode, bcPtr);
     }
 
     private void bcStoreObjectAndIndex(Object toStore) {
         // TODO: reuse existing constants if already part of constants array
         bcAppendInt16(constantsPtr);
+        if (constantsPtr > U_SHORT_MAX) {
+            throw new IllegalStateException("cannot have more than 32768 constants per function");
+        }
+        if (constantsPtr + 1 > constants.length) {
+            constants = Arrays.copyOf(constants, Math.min(constants.length * 2, U_SHORT_MAX));
+        }
         constants[constantsPtr++] = toStore;
     }
 
@@ -81,6 +75,7 @@ public class BytecodeGenerator {
         bcStoreObjectAndIndex(toStore);
     }
 
+    // TODO: make this iterative with stack
     private void processBlock(BasicBlock blk) {
         // wait if predecessors are not yet visited to achieve reverse post-order
         for (var upPred : blk.predecessors) {
@@ -89,11 +84,65 @@ public class BytecodeGenerator {
             }
         }
         visited.set(blk.id);
+        // the current block starts at this index
+        blockStarts[blk.id] = bcPtr;
 
         // generate bytecode for each statement
         for (int i = 0; i < blk.statements.size(); i++) {
             var s = blk.statements.get(i);
+            processNode(s);
+        }
 
+        // generate terminator
+        // TODO: handle closables
+        switch (blk.terminator()) {
+            case Terminator.Return ret -> {
+                for(var rv : ret.values) {
+                    processNode(rv);
+                }
+                if (ret.values.length == 0) {
+                    bcAppend(BytecodeOperations.LOAD_NULL);
+                } else if (ret.values.length < 1) {
+                    bcAppend(BytecodeOperations.WRAP_INTO_MULTIVAL);
+                    bcAppendInt16(ret.values.length);
+                }
+                bcAppend(BytecodeOperations.RETURN);
+            }
+            case Terminator.Jump jmp -> {
+                BasicBlock succ = jmp.target();
+                if (visited.get(succ.id)) {
+                    // this is a backwards jump, we can instantly resolve that jump
+                    assert succ.backEdgePredecessors.contains(blk);
+                    bcAppend(BytecodeOperations.JUMP);
+                    bcAppendInt16(blockStarts[succ.id] - blockStarts[blk.id]);
+                } else if (succ.predecessors.stream().anyMatch(b -> !visited.get(b.id))) {
+                    // if we jump into a block we do not immediately generate, we generate a placeholder
+                    bcAppend(BytecodeOperations.JUMP);
+                    jumpFixups[blk.id] = new Tuple(bcAppendInt16Later(), null);
+                } else {
+                    // this is a fallthrough, we need no jump here
+                    assert succ.predecessors.stream().allMatch(b -> visited.get(b.id));
+                }
+                processBlock(succ);
+            }
+            case Terminator.Branch brn -> {
+                processNode(brn.condition);
+                bcAppend(BytecodeOperations.BRANCH_IF_FALSE);
+                SetLaterProxyInt16 falseBranchFixup = bcAppendInt16Later();
+                final SetLaterProxyInt16 trueBranchFixup;
+                // TODO: canonicalize the cfg to a non-empty true branch, then we ALWAYS fall through
+                if (brn.onTrue().predecessors.stream().allMatch(b -> visited.get(b.id))) {
+                    // we can fall through into true
+                    trueBranchFixup = null;
+                } else {
+                    // we generate a trampoline
+                    bcAppend(BytecodeOperations.JUMP);
+                    trueBranchFixup = bcAppendInt16Later();
+                }
+                jumpFixups[blk.id] = new Tuple<>(falseBranchFixup, trueBranchFixup);
+                processBlock(brn.onTrue());
+                processBlock(brn.onFalse());
+            }
         }
     }
 
@@ -294,6 +343,45 @@ public class BytecodeGenerator {
         }
     }
 
+    private void bcAppend(byte code) {
+        if (bcPtr + 1 > bytecode.length) {
+            bytecode = Arrays.copyOf(bytecode, (int) Math.min((long) bytecode.length * 2L, Integer.MAX_VALUE));
+        }
+        bytecode[bcPtr++] = code;
+    }
+
+    private void bcAppend(byte... codes) {
+        if (bcPtr + codes.length > bytecode.length) {
+            long target = (long) bytecode.length * 2L;
+            while (bcPtr + codes.length > target) {
+                target *= 2L;
+            }
+            bytecode = Arrays.copyOf(bytecode, (int) Math.min(target, Integer.MAX_VALUE));
+        }
+        for (byte code : codes) {
+            bytecode[bcPtr++] = code;
+        }
+    }
+
+    private void bcAppendInt16(int len) {
+        if (len > Short.MAX_VALUE || len < Short.MIN_VALUE) {
+            throw new IllegalStateException("length %d is out of range for int16 opcode".formatted(len));
+        }
+        bcAppend((byte) (len & 0x00FF));
+        bcAppend((byte) ((len & 0xFF00) >>> 8));
+    }
+
+    /**
+     * Provides a way of easily reserving space in the bytecode array and then setting this later.
+     *
+     * @return
+     */
+    private SetLaterProxyInt16 bcAppendInt16Later() {
+        var oldBcPtr = bcPtr;
+        bcAppendInt16(0);
+        return new SetLaterProxyInt16(oldBcPtr);
+    }
+
     public final static class BytecodeOperations {
         @SuppressWarnings("unused")
         public static final byte UNDEFINED = 0;
@@ -361,35 +449,56 @@ public class BytecodeGenerator {
          */
         public static final byte LOAD_CONSTANT = 28;
 
-        public static final byte RAISE_ERROR = 29;
-        public static final byte LOAD_LOCAL = 30; // access a local variable and push it to the stack
-        public static final byte STORE_LOCAL = 31; // pop a value from the stack and store it in a local variable
+        /**
+         * Push Java null to the stack
+         */
+        public static final byte LOAD_NULL = 29;
+
+        public static final byte RAISE_ERROR = 30;
+        public static final byte LOAD_LOCAL = 31; // access a local variable and push it to the stack
+        public static final byte STORE_LOCAL = 32; // pop a value from the stack and store it in a local variable
 
         /**
          * Same as {@link #ADJUST_TO_VAR}, with VAR=1
          */
-        public static final byte ADJUST_TO_ONE = 32;
+        public static final byte ADJUST_TO_ONE = 33;
         /**
          * Take the top stack value (possibly null, possibly single value, possibly Object[]) and return VAR amount of
          * stack values using pruning / nil-padding. (Multi-Assign)
          */
-        public static final byte ADJUST_TO_VAR = 33;
+        public static final byte ADJUST_TO_VAR = 34;
 
         /**
          * Pop current element from stack. This is the function to be called. Pop the next N elements from the stack which are the arguments.
          * N is stored in {@link #constants} at the index associated with this call operation.
          */
-        public static final byte CALL_FUNC = 34;
+        public static final byte CALL_FUNC = 35;
+
+        /**
+         * Signature: (obj) -> void. This method returns a SINGLE value
+         */
+        public static final byte RETURN = 36;
 
         /**
          * Signature: (obj, key) -> value
          */
-        public static final byte INDEXED_GET = 35;
+        public static final byte INDEXED_GET = 37;
+
         /**
          * Signature: (obj, key, value) -> void
          */
-        public static final byte INDEXED_SET = 36;
+        public static final byte INDEXED_SET = 38;
 
+        /**
+         * Layout [opcode, int16 n]. Wraps the next n values on the stack into an Object[] and pushes that to the stack.
+         * If the top-most element on the stack is an Object[], we inline that into the new Object[]. If the top-most
+         * element is null, the resulting Object[] is of length n-1 and null is not copied.
+         */
+        public static final byte WRAP_INTO_MULTIVAL = 39;
+
+        public static final byte JUMP = 40;
+
+        public static final byte BRANCH_IF_FALSE = 41;
 
     }
 

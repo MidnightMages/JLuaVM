@@ -174,8 +174,11 @@ public class BytecodeInterpreter {
                 case BytecodeOperations.LOAD_CONSTANT -> {
                     var constIdx = getBcInt16(bc, bcIdx + 1);
                     bcIdx += 3;
-
                     stack[++sp] = ((IRElement.ConstantNode) constants[constIdx]).data;
+                }
+                case BytecodeOperations.LOAD_NULL -> {
+                    bcIdx += 1;
+                    stack[++sp] = null;
                 }
                 case BytecodeOperations.RAISE_ERROR -> {
                     var constIdx = getBcInt16(bc, bcIdx + 1);
