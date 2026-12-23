@@ -3,6 +3,7 @@ package dev.asdf00.jluavm;
 import dev.asdf00.jluavm.api.functions.ApiFunctionRegistry;
 import dev.asdf00.jluavm.exceptions.LuaLoadingException;
 import dev.asdf00.jluavm.exceptions.loading.InternalLuaLoadingError;
+import dev.asdf00.jluavm.internals.bc.BytecodeGenerator;
 import dev.asdf00.jluavm.parsing.Parser;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.runtime.types.AbstractGeneratedLuaFunction;
@@ -113,7 +114,9 @@ public abstract class LuaVM {
         if (_ENV == null) {
             throw new InternalLuaLoadingError("got invalid _ENV");
         }
-        IRElement rootFunc = new Parser(code).parse();
+        IRElement.FunctionDefNode rootFunc = new Parser(code).parse();
+        var bcGen = new BytecodeGenerator(rootFunc.cfg, _ENV);
+        var bytecode = bcGen.generate();
 
         // TODO build Lua function from AST
         throw new UnsupportedOperationException();

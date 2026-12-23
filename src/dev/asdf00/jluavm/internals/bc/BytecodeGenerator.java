@@ -43,7 +43,7 @@ public class BytecodeGenerator {
         unresolvedProxies = new HashSet<>();
     }
 
-    private byte[] generate() {
+    public byte[] generate() {
         processBlock(cfg.entry);
         if (!unresolvedProxies.isEmpty()) {
             throw new InternalLuaLoadingError("at least one unresolved int16 proxy remains");
