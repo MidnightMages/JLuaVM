@@ -6,7 +6,7 @@ import dev.asdf00.jluavm.parsing.container.Token;
 import dev.asdf00.jluavm.parsing.container.TokenType;
 import dev.asdf00.jluavm.utils.Tuple;
 
-import java.util.HashMap;
+import static dev.asdf00.jluavm.parsing.ir.IRElement.ClassIds.*;
 
 /**
  * Statements and expressions stored inside the {@link BasicBlock}s of a {@link ControlFlowGraph}. Control flow itself
@@ -14,9 +14,11 @@ import java.util.HashMap;
  */
 public abstract sealed class IRElement {
     public final Position pos;
+    public final int classId;
 
-    public IRElement(Position pos) {
+    public IRElement(Position pos, int classId) {
         this.pos = pos;
+        this.classId = classId;
     }
 
     @Override
@@ -34,7 +36,7 @@ public abstract sealed class IRElement {
         public final IRElement msg;
 
         public ErrorNode(Position pos, IRElement msg) {
-            super(pos);
+            super(pos, ID_ErrorNode);
             this.msg = msg;
         }
     }
@@ -43,7 +45,7 @@ public abstract sealed class IRElement {
         public final LocalVariableAccessor local;
 
         public LocalDeclarationNode(Position pos, LocalVariableAccessor local) {
-            super(pos);
+            super(pos, ID_LocalDeclarationNode);
             this.local = local;
         }
     }
@@ -53,7 +55,7 @@ public abstract sealed class IRElement {
         public final IRElement[] expressions;
 
         public AssignmentNode(Position pos, IRElement[] locations, IRElement... expressions) {
-            super(pos);
+            super(pos, ID_AssignmentNode);
             for (int i = 0; i < locations.length; i++) {
                 if (locations[i] instanceof LocalAccessNode access) {
                     access.local.getVariable().setWritten(pos);
@@ -72,7 +74,7 @@ public abstract sealed class IRElement {
         public final LocalVariableAccessor variable;
 
         public CheckClosableNode(Position pos, LocalVariableAccessor variable) {
-            super(pos);
+            super(pos, ID_CheckClosableNode);
             assert variable.getVariable().isClosable : "%s is not to-be-closed".formatted(variable.getVariable().name);
             this.variable = variable;
         }
@@ -92,7 +94,7 @@ public abstract sealed class IRElement {
 
         public FunctionDefNode(Position pos, boolean isChunk, LocalVariableAccessor[] captures,
                                LocalVariableAccessor[] accessors, ControlFlowGraph cfg) {
-            super(pos);
+            super(pos, ID_FunctionDefNode);
             this.isChunk = isChunk;
             this.captures = captures;
             this.accessors = accessors;
@@ -102,7 +104,7 @@ public abstract sealed class IRElement {
 
     public static final class EnvAccessNode extends IRElement {
         public EnvAccessNode(Position pos) {
-            super(pos);
+            super(pos, ID_EnvAccessNode);
         }
     }
 
@@ -111,7 +113,7 @@ public abstract sealed class IRElement {
         public final IRElement multivalue;
 
         public AdjustNumberOfValuesNode(Position pos, int requested, IRElement multivalue) {
-            super(pos);
+            super(pos, ID_AdjustNumberOfValuesNode);
             this.requested = requested;
             this.multivalue = multivalue;
         }
@@ -126,7 +128,7 @@ public abstract sealed class IRElement {
         public final String failFormat;
 
         public ToNumberOrFailNode(Position pos, IRElement value, String failFormat) {
-            super(pos);
+            super(pos, ID_ToNumberOrFailNode);
             this.value = value;
             this.failFormat = failFormat;
         }
@@ -137,7 +139,7 @@ public abstract sealed class IRElement {
         public final IRElement[] parameters;
 
         public FunctionCallNode(Position pos, IRElement callable, IRElement... parameters) {
-            super(pos);
+            super(pos, ID_FunctionCallNode);
             this.callable = callable;
             this.parameters = parameters;
         }
@@ -150,7 +152,7 @@ public abstract sealed class IRElement {
         public final IRElement[] parameters;
 
         public OopCallNode(Position pos, IRElement env, IRElement obj, IRElement key, IRElement... parameters) {
-            super(pos);
+            super(pos, ID_OopCallNode);
             this.env = env;
             this.obj = obj;
             this.key = key;
@@ -163,7 +165,7 @@ public abstract sealed class IRElement {
         public final IRElement key;
 
         public IndexedAccessNode(Position pos, IRElement obj, IRElement key) {
-            super(pos);
+            super(pos, ID_IndexedAccessNode);
             this.obj = obj;
             this.key = key;
         }
@@ -173,7 +175,7 @@ public abstract sealed class IRElement {
         public final LocalVariableAccessor local;
 
         public LocalAccessNode(Position pos, LocalVariableAccessor local) {
-            super(pos);
+            super(pos, ID_LocalAccessNode);
             this.local = local;
         }
     }
@@ -183,7 +185,7 @@ public abstract sealed class IRElement {
         public final IRElement right;
 
         public OrNode(Position pos, IRElement left, IRElement right) {
-            super(pos);
+            super(pos, ID_OrNode);
             this.left = left;
             this.right = right;
         }
@@ -194,7 +196,7 @@ public abstract sealed class IRElement {
         public final IRElement right;
 
         public AndNode(Position pos, IRElement left, IRElement right) {
-            super(pos);
+            super(pos, ID_AndNode);
             this.left = left;
             this.right = right;
         }
@@ -204,7 +206,7 @@ public abstract sealed class IRElement {
         public final IRElement value;
 
         public NotNode(Position pos, IRElement value) {
-            super(pos);
+            super(pos, ID_NotNode);
             this.value = value;
         }
     }
@@ -215,7 +217,7 @@ public abstract sealed class IRElement {
         public final IRElement right;
 
         public BinaryOperationNode(Position pos, TokenType op, IRElement left, IRElement right) {
-            super(pos);
+            super(pos, ID_BinaryOperationNode);
             this.op = op;
             this.left = left;
             this.right = right;
@@ -227,7 +229,7 @@ public abstract sealed class IRElement {
         public final IRElement value;
 
         public UnaryOperationNode(Position pos, TokenType op, IRElement value) {
-            super(pos);
+            super(pos, ID_UnaryOperationNode);
             this.op = op;
             this.value = value;
         }
@@ -238,7 +240,7 @@ public abstract sealed class IRElement {
         public final Object data;
 
         private ConstantNode(Position pos, ConstantType type, Object data) {
-            super(pos);
+            super(pos, ID_ConstantNode);
             this.type = type;
             this.data = data;
         }
@@ -308,7 +310,7 @@ public abstract sealed class IRElement {
 
         @SafeVarargs
         public TableConstructionNode(Position pos, Tuple<IRElement, IRElement>... keyVals) {
-            super(pos);
+            super(pos, ID_TableConstructionNode);
             this.keyVals = keyVals;
         }
     }
@@ -320,7 +322,7 @@ public abstract sealed class IRElement {
 
         public ForStepNode(Position pos, LocalVariableAccessor controlVar, LocalVariableAccessor upperBound,
                            LocalVariableAccessor step) {
-            super(pos);
+            super(pos, ID_ForStepNode);
             controlVar.getVariable().setWritten(pos);
             this.controlVar = controlVar;
             this.upperBound = upperBound;
@@ -328,25 +330,26 @@ public abstract sealed class IRElement {
         }
     }
 
-    private static final HashMap<Class<?>, Integer> NODE_IDS = new HashMap<>();
-
-    public static int getElemId(Class<?> elemClazz) {
-        return NODE_IDS.get(elemClazz);
-    }
-
-    public static int maxElemId() {
-        // currently we have 20 classes
-        return NODE_IDS.size() - 1;
-    }
-
-    {
-        var NODE_IDS = new HashMap<Class<?>, Integer>();
-        for (var innerCls : IRElement.class.getDeclaredClasses()) {
-            if (!IRElement.class.isAssignableFrom(innerCls)) {
-                // skip all non sub-classes
-                continue;
-            }
-            NODE_IDS.put(innerCls, NODE_IDS.size());
-        }
+    public static final class ClassIds {
+        public static final int ID_ErrorNode = 0;
+        public static final int ID_LocalDeclarationNode = 1;
+        public static final int ID_AssignmentNode = 2;
+        public static final int ID_CheckClosableNode = 3;
+        public static final int ID_FunctionDefNode = 4;
+        public static final int ID_EnvAccessNode = 5;
+        public static final int ID_AdjustNumberOfValuesNode = 6;
+        public static final int ID_ToNumberOrFailNode = 7;
+        public static final int ID_FunctionCallNode = 8;
+        public static final int ID_OopCallNode = 9;
+        public static final int ID_IndexedAccessNode = 10;
+        public static final int ID_LocalAccessNode = 11;
+        public static final int ID_OrNode = 12;
+        public static final int ID_AndNode = 13;
+        public static final int ID_NotNode = 14;
+        public static final int ID_BinaryOperationNode = 15;
+        public static final int ID_UnaryOperationNode = 16;
+        public static final int ID_ConstantNode = 17;
+        public static final int ID_TableConstructionNode = 18;
+        public static final int ID_ForStepNode = 19;
     }
 }

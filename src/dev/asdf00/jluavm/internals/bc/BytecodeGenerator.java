@@ -145,16 +145,16 @@ public class BytecodeGenerator {
     }
 
     private void processNode(IRElement elem) {
-        switch (IRElement.getElemId(elem.getClass())) {
-            case 0 -> {
+        switch (elem.classId) {
+            case ClassIds.ID_ErrorNode -> {
                 assert elem.getClass() == ErrorNode.class;
                 bcOperationWithSingleObjectArg(BytecodeOperations.RAISE_ERROR, elem);
             }
-            case 1 -> {
+            case ClassIds.ID_LocalDeclarationNode -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
 
             }
-            case 2 -> {
+            case ClassIds.ID_AssignmentNode -> {
                 assert elem.getClass() == AssignmentNode.class;
                 AssignmentNode n = (AssignmentNode) elem;
                 // TODO: this could be either a single local set, single indexed get, or a multi-assign
@@ -180,27 +180,27 @@ public class BytecodeGenerator {
                     // TODO use adjustToN to handle possible multivalues at the end of the expression list
                 }
             }
-            case 3 -> {
+            case ClassIds.ID_CheckClosableNode -> {
                 assert elem.getClass() == CheckClosableNode.class;
 
             }
-            case 4 -> {
+            case ClassIds.ID_FunctionDefNode -> {
                 assert elem.getClass() == FunctionDefNode.class;
 
             }
-            case 5 -> {
+            case ClassIds.ID_EnvAccessNode -> {
                 assert elem.getClass() == EnvAccessNode.class;
                 bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_CONSTANT, env);
             }
-            case 6 -> {
+            case ClassIds.ID_AdjustNumberOfValuesNode -> {
                 assert elem.getClass() == AdjustNumberOfValuesNode.class;
 
             }
-            case 7 -> {
+            case ClassIds.ID_ToNumberOrFailNode -> {
                 assert elem.getClass() == ToNumberOrFailNode.class;
 
             }
-            case 8 -> {
+            case ClassIds.ID_FunctionCallNode -> {
                 assert elem.getClass() == FunctionCallNode.class;
                 var n = ((FunctionCallNode) elem);
                 // TODO make sure argument evaluation order is fixed, because as it is its wrong
@@ -216,7 +216,7 @@ public class BytecodeGenerator {
                 bcAppend(BytecodeOperations.CALL_FUNC);
                 bcAppendInt16(n.parameters.length);
             }
-            case 9 -> {
+            case ClassIds.ID_OopCallNode -> {
                 assert elem.getClass() == OopCallNode.class;
                 var n = ((OopCallNode) elem);
                 // TODO make sure argument evaluation order is fixed, because as it is its wrong
@@ -236,15 +236,15 @@ public class BytecodeGenerator {
                 bcAppend(BytecodeOperations.CALL_FUNC);
                 bcAppendInt16(n.parameters.length);
             }
-            case 10 -> {
+            case ClassIds.ID_IndexedAccessNode -> {
                 assert elem.getClass() == IndexedAccessNode.class;
 
             }
-            case 11 -> {
+            case ClassIds.ID_LocalAccessNode -> {
                 assert elem.getClass() == LocalAccessNode.class;
                 bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL, elem);
             }
-            case 12 -> {
+            case ClassIds.ID_OrNode -> {
                 assert elem.getClass() == OrNode.class;
                 var n = (OrNode) elem;
                 processNode(n.left); // compute left hand side value; if truthy, we are done; if falsy discard it, and return right hand side value
@@ -257,7 +257,7 @@ public class BytecodeGenerator {
                 }
                 proxy.setValue(bcPtr);
             }
-            case 13 -> {
+            case ClassIds.ID_AndNode -> {
                 assert elem.getClass() == AndNode.class;
                 var n = (AndNode) elem;
                 processNode(n.left); // compute left hand side value; if falsy, we are done; if truthy discard it, and return right hand side value
@@ -270,13 +270,13 @@ public class BytecodeGenerator {
                 }
                 proxy.setValue(bcPtr);
             }
-            case 14 -> {
+            case ClassIds.ID_NotNode -> {
                 assert elem.getClass() == NotNode.class;
                 var n = (NotNode) elem;
                 processNode(n.value);
                 bcAppend(BytecodeOperations.LUA_NOT);
             }
-            case 15 -> {
+            case ClassIds.ID_BinaryOperationNode -> {
                 assert elem.getClass() == BinaryOperationNode.class;
                 var n = (BinaryOperationNode) elem;
                 switch (n.op) {
@@ -307,7 +307,7 @@ public class BytecodeGenerator {
                     default -> throw new IllegalStateException("Binary operation %s is not implemented?".formatted(n.op));
                 }
             }
-            case 16 -> {
+            case ClassIds.ID_UnaryOperationNode -> {
                 assert elem.getClass() == UnaryOperationNode.class;
                 var n = (UnaryOperationNode) elem;
                 switch (n.op) {
@@ -324,16 +324,16 @@ public class BytecodeGenerator {
                     default -> throw new IllegalStateException("Binary operation %s is not implemented?".formatted(n.op));
                 }
             }
-            case 17 -> {
+            case ClassIds.ID_ConstantNode -> {
                 assert elem.getClass() == ConstantNode.class;
                 var n = (ConstantNode) elem;
                 bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_CONSTANT, n.data);
             }
-            case 18 -> {
+            case ClassIds.ID_TableConstructionNode -> {
                 assert elem.getClass() == TableConstructionNode.class;
 
             }
-            case 19 -> {
+            case ClassIds.ID_ForStepNode -> {
                 assert elem.getClass() == ForStepNode.class;
 
             }
