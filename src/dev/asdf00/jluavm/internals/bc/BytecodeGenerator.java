@@ -7,7 +7,7 @@ import dev.asdf00.jluavm.parsing.ir.ControlFlowGraph;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.parsing.ir.IRElement.*;
 import dev.asdf00.jluavm.parsing.ir.Terminator;
-import dev.asdf00.jluavm.utils.Tuple;
+import dev.asdf00.jluavm.utils.Triple;
 
 import java.util.Arrays;
 import java.util.BitSet;
@@ -26,7 +26,7 @@ public class BytecodeGenerator {
     private final Object env;
 
     private final int[] blockStarts;
-    private final Tuple<SetLaterProxyInt16, SetLaterProxyInt16>[] jumpFixups;
+    private final Triple<BasicBlock, SetLaterProxyInt16, SetLaterProxyInt16>[] jumpFixups;
     private final HashSet<SetLaterProxyInt16> unresolvedProxies;
 
     public BytecodeGenerator(ControlFlowGraph cfg, Object env) {
@@ -39,16 +39,34 @@ public class BytecodeGenerator {
         this.env = env;
         blockStarts = new int[cfg.maxBlockId() + 1];
         //noinspection unchecked
-        jumpFixups = (Tuple<SetLaterProxyInt16, SetLaterProxyInt16>[]) new Tuple<?, ?>[cfg.maxBlockId() + 1];
+        jumpFixups = (Triple<BasicBlock, SetLaterProxyInt16, SetLaterProxyInt16>[]) new Triple<?, ?, ?>[cfg.maxBlockId() + 1];
         unresolvedProxies = new HashSet<>();
     }
 
     public byte[] generate() {
         processBlock(cfg.entry);
+
+        processJumpFixups();
+
         if (!unresolvedProxies.isEmpty()) {
             throw new InternalLuaLoadingError("at least one unresolved int16 proxy remains");
         }
         return bcPtr == bytecode.length ? bytecode : Arrays.copyOf(bytecode, bcPtr);
+    }
+
+    private void processJumpFixups() {
+        // resolve jump fixups
+        for (Triple<BasicBlock, SetLaterProxyInt16, SetLaterProxyInt16> fixup : jumpFixups) {
+            if (fixup == null) continue;
+
+            var currentBlock = fixup.x();
+            var trueBranch = fixup.y();
+            trueBranch.setValue(blockStarts[currentBlock.successors().get(0).id]);
+
+            var falseBranch = fixup.z();
+            if (falseBranch != null)
+                falseBranch.setValue(blockStarts[currentBlock.successors().get(1).id]);
+        }
     }
 
     private void bcStoreObjectAndIndex(Object toStore) {
@@ -75,6 +93,9 @@ public class BytecodeGenerator {
 
     // TODO: make this iterative with stack
     private void processBlock(BasicBlock blk) {
+        if (visited.get(blk.id))
+            return;
+
         // wait if predecessors are not yet visited to achieve reverse post-order
         for (var upPred : blk.predecessors) {
             if (!visited.get(upPred.id)) {
@@ -110,13 +131,13 @@ public class BytecodeGenerator {
                 BasicBlock succ = jmp.target();
                 if (visited.get(succ.id)) {
                     // this is a backwards jump, we can instantly resolve that jump
-                    assert succ.backEdgePredecessors.contains(blk);
+
                     bcAppend(BytecodeOperations.JUMP_REL);
                     bcAppendInt16(blockStarts[succ.id] - blockStarts[blk.id]);
                 } else if (succ.predecessors.stream().anyMatch(b -> !visited.get(b.id))) {
                     // if we jump into a block we do not immediately generate, we generate a placeholder
                     bcAppend(BytecodeOperations.JUMP_REL);
-                    jumpFixups[blk.id] = new Tuple<>(bcAppendInt16Later(), null);
+                    jumpFixups[blk.id] = new Triple<>(blk, bcAppendInt16Later(), null);
                 } else {
                     // this is a fallthrough, we need no jump here
                     assert succ.predecessors.stream().allMatch(b -> visited.get(b.id));
@@ -137,7 +158,7 @@ public class BytecodeGenerator {
                     bcAppend(BytecodeOperations.JUMP_REL);
                     trueBranchFixup = bcAppendInt16Later();
                 }
-                jumpFixups[blk.id] = new Tuple<>(falseBranchFixup, trueBranchFixup);
+                jumpFixups[blk.id] = new Triple<>(blk, falseBranchFixup, trueBranchFixup);
                 processBlock(brn.onTrue());
                 processBlock(brn.onFalse());
             }
