@@ -100,7 +100,7 @@ public class BytecodeGenerator {
                 }
                 if (ret.values.length == 0) {
                     bcAppend(BytecodeOperations.LOAD_NULL);
-                } else if (ret.values.length < 1) {
+                } else if (ret.values.length > 1) {
                     bcAppend(BytecodeOperations.WRAP_INTO_MULTIVAL);
                     bcAppendInt16(ret.values.length);
                 }
@@ -116,7 +116,7 @@ public class BytecodeGenerator {
                 } else if (succ.predecessors.stream().anyMatch(b -> !visited.get(b.id))) {
                     // if we jump into a block we do not immediately generate, we generate a placeholder
                     bcAppend(BytecodeOperations.JUMP_REL);
-                    jumpFixups[blk.id] = new Tuple(bcAppendInt16Later(), null);
+                    jumpFixups[blk.id] = new Tuple<>(bcAppendInt16Later(), null);
                 } else {
                     // this is a fallthrough, we need no jump here
                     assert succ.predecessors.stream().allMatch(b -> visited.get(b.id));
