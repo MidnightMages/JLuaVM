@@ -2,10 +2,13 @@ package dev.asdf00.jluavm.internals;
 
 import dev.asdf00.jluavm.exceptions.InternalLuaRuntimeError;
 import dev.asdf00.jluavm.exceptions.LuaError;
+import dev.asdf00.jluavm.internals.bc.BytecodeGenerator;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator.BytecodeOperations;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
 import dev.asdf00.jluavm.runtime.types.LuaMetaObject.MetaKey;
 import dev.asdf00.jluavm.runtime.types.LuaTable;
+
+import java.util.ArrayList;
 
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.hasMeta;
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.isTruthy;
@@ -978,5 +981,17 @@ public class BytecodeInterpreter {
     private static String resolveSourcePos(int bcIdx) {
         // todo: track back to source pos
         return "unknown.pos";
+    }
+
+
+    public static String dumpBytecodeAsString(byte[] bc) {
+        var rv = new ArrayList<String>();
+        int bcPtr = 0;
+        while (bcPtr < bc.length) {
+            var bytecodeInfo = BytecodeGenerator.BytecodeOperations.disassembleSingleBytecode(bc, bcPtr);
+            bcPtr += bytecodeInfo.consumedBytes();
+            rv.add(bytecodeInfo.stringRepresentation());
+        }
+        return String.join("\n", rv);
     }
 }

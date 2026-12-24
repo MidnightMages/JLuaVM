@@ -3,6 +3,7 @@ package dev.asdf00.jluavm;
 import dev.asdf00.jluavm.api.functions.ApiFunctionRegistry;
 import dev.asdf00.jluavm.exceptions.LuaLoadingException;
 import dev.asdf00.jluavm.exceptions.loading.InternalLuaLoadingError;
+import dev.asdf00.jluavm.internals.BytecodeInterpreter;
 import dev.asdf00.jluavm.internals.bc.BytecodeGenerator;
 import dev.asdf00.jluavm.parsing.Parser;
 import dev.asdf00.jluavm.parsing.ir.IRElement;
@@ -117,6 +118,7 @@ public abstract class LuaVM {
         IRElement.FunctionDefNode rootFunc = new Parser(code).parse();
         var bcGen = new BytecodeGenerator(rootFunc.cfg, _ENV);
         var bytecode = bcGen.generate();
+        var bytecodeString = BytecodeInterpreter.dumpBytecodeAsString(bytecode);
 
         // TODO build Lua function from AST
         throw new UnsupportedOperationException();

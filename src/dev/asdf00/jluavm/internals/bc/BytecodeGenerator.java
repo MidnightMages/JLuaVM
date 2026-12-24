@@ -9,9 +9,12 @@ import dev.asdf00.jluavm.parsing.ir.IRElement.*;
 import dev.asdf00.jluavm.parsing.ir.Terminator;
 import dev.asdf00.jluavm.utils.Triple;
 
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.function.Supplier;
 
 public class BytecodeGenerator {
     private static final int U_SHORT_MAX = 0x8000;
@@ -519,6 +522,48 @@ public class BytecodeGenerator {
 
         public static final byte BRANCH_IF_FALSY = 41;
 
+        private static HashMap<Byte, String> _bytecodeToNameMap = null;
+
+        private static HashMap<Byte, String> getBytecodeToNameMap() {
+            if (_bytecodeToNameMap == null) {
+                _bytecodeToNameMap = new HashMap<>();
+                for (Field field : BytecodeOperations.class.getFields()) {
+                    try {
+                        _bytecodeToNameMap.put((Byte) field.get(null), field.getName());
+                    } catch (IllegalAccessException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            }
+            return _bytecodeToNameMap;
+        }
+
+        public static BytecodeInfo disassembleSingleBytecode(byte[] bc, int _bcPtr) {
+            var bcPtrRef = new int[]{_bcPtr};
+            byte bytecodeOp = bc[bcPtrRef[0]++];
+            var name = getBytecodeToNameMap().get(bytecodeOp);
+
+            Supplier<String> nameInlineInt16 = () -> {
+                var bcIdx = bcPtrRef[0];
+                var shortArg = (short) ((bc[bcIdx] & 0xFF) | ((bc[bcIdx + 1] & 0xFF) << 8));
+                bcPtrRef[0] += 2;
+                return "%s %s".formatted(name, shortArg);
+            };
+
+            return switch (bytecodeOp) {
+                case ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT, SHL, SHR, BOR, BXOR, BAND, DDOT, LT, LE, EQ, STACK_POP, STACK_SWAP_TOP, LUA_NOT, LOAD_NULL,
+                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN -> new BytecodeInfo(name, 1); // no args at all
+                case STACK_SHUFFLE_DOWN, BRANCH_IF_TRUTHY_PEEK, BRANCH_IF_FALSY_PEEK, BRANCH_IF_FALSY, LOAD_CONSTANT, RAISE_ERROR, LOAD_LOCAL,
+                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC -> new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
+
+                // placeholder because not implemented yet
+                case ADJUST_TO_ONE, ADJUST_TO_VAR, INDEXED_GET -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
+                default -> throw new IllegalStateException("Unexpected bytecode value '%s' at ptr=%s".formatted(bytecodeOp, _bcPtr));
+            };
+        }
+
+        public record BytecodeInfo(String stringRepresentation, int consumedBytes) {
+        }
     }
 
     private final class SetLaterProxyInt16 {
