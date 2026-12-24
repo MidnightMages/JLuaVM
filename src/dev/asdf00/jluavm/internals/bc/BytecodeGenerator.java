@@ -355,7 +355,13 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_TableConstructionNode -> {
                 assert elem.getClass() == TableConstructionNode.class;
-
+                var n = ((TableConstructionNode) elem);
+                for (var kv : n.keyVals) {
+                    processNode(kv.x());
+                    processNode(kv.y());
+                }
+                bcAppend(BytecodeOperations.NEW_TABLE);
+                bcAppendInt16(n.keyVals.length);
             }
             case ClassIds.ID_ForStepNode -> {
                 assert elem.getClass() == ForStepNode.class;
@@ -522,6 +528,13 @@ public class BytecodeGenerator {
 
         public static final byte BRANCH_IF_FALSY = 41;
 
+        /**
+         * Layout [opcode, int16 n]. Pops the top n*2 values (representing n key-value pairs) from the stack and creates a new table using those key-value pairs.
+         * n=0 creates an empty table.
+         * The created table is pushed onto the stack.
+         */
+        public static final byte NEW_TABLE = 42;
+
         private static HashMap<Byte, String> _bytecodeToNameMap = null;
 
         private static HashMap<Byte, String> getBytecodeToNameMap() {
@@ -554,7 +567,7 @@ public class BytecodeGenerator {
                 case ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT, SHL, SHR, BOR, BXOR, BAND, DDOT, LT, LE, EQ, STACK_POP, STACK_SWAP_TOP, LUA_NOT, LOAD_NULL,
                      STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN -> new BytecodeInfo(name, 1); // no args at all
                 case STACK_SHUFFLE_DOWN, BRANCH_IF_TRUTHY_PEEK, BRANCH_IF_FALSY_PEEK, BRANCH_IF_FALSY, LOAD_CONSTANT, RAISE_ERROR, LOAD_LOCAL,
-                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC -> new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
+                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE -> new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
 
                 // placeholder because not implemented yet
                 case ADJUST_TO_ONE, ADJUST_TO_VAR, INDEXED_GET -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);

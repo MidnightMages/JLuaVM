@@ -253,6 +253,10 @@ public class BytecodeInterpreter {
                     throw new IllegalStateException("not implemented");
 
                 }
+                case BytecodeOperations.NEW_TABLE -> {
+                    throw new IllegalStateException("not implemented");
+
+                }
                 case BytecodeOperations.WRAP_INTO_MULTIVAL -> {
                     var itemCount = getBcInt16(bc, bcIdx + 1);
                     bcIdx += 3;
