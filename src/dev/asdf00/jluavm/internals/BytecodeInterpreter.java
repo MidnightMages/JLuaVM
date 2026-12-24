@@ -205,7 +205,10 @@ public class BytecodeInterpreter {
                     //((IRElement.AssignmentNode) constants[bcIdx++]).something = stack[sp--]; // TODO implement properly
                     throw new IllegalStateException("not implemented");
                 }
-                case BytecodeOperations.STACK_DUP -> stack[++sp] = stack[sp];
+                case BytecodeOperations.STACK_DUP -> {
+                    stack[++sp] = stack[sp];
+                    bcIdx++;
+                }
                 case BytecodeOperations.LUA_LEN -> {
                     handleLen(stack, sp);
                     // total movement
@@ -224,6 +227,7 @@ public class BytecodeInterpreter {
                 }
                 case BytecodeOperations.STACK_CLEAR -> {
                     sp = -1;
+                    bcIdx++;
                 }
                 case BytecodeOperations.ADJUST_TO_ONE -> {
                     throw new IllegalStateException("not implemented");
