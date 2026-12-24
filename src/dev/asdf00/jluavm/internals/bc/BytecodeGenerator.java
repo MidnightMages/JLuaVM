@@ -176,7 +176,7 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_LocalDeclarationNode -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_AssignmentNode -> {
                 assert elem.getClass() == AssignmentNode.class;
@@ -189,6 +189,7 @@ public class BytecodeGenerator {
                         // todo process n.expressions and adjust to 1
                         bcAppend(BytecodeOperations.STORE_LOCAL);
                         bcAppendInt16(0); // TODO replace with local slot idx
+                        throw new UnsupportedOperationException("not implemented");
                     } else if (n.locations[0] instanceof IndexedAccessNode indexedAccess) {
                         // indexed
                         // prepare target
@@ -207,15 +208,16 @@ public class BytecodeGenerator {
                     // multi
                     // TODO prep lefthand, prep arg1 + shuffle to prep1, prep arg2 + shuffle to prep2, ..., single assigns right-to-left
                     // TODO use adjustToN to handle possible multivalues at the end of the expression list
+                    throw new UnsupportedOperationException("not implemented");
                 }
             }
             case ClassIds.ID_CheckClosableNode -> {
                 assert elem.getClass() == CheckClosableNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_FunctionDefNode -> {
                 assert elem.getClass() == FunctionDefNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_EnvAccessNode -> {
                 assert elem.getClass() == EnvAccessNode.class;
@@ -223,11 +225,11 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_AdjustNumberOfValuesNode -> {
                 assert elem.getClass() == AdjustNumberOfValuesNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_ToNumberOrFailNode -> {
                 assert elem.getClass() == ToNumberOrFailNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_FunctionCallNode -> {
                 assert elem.getClass() == FunctionCallNode.class;
@@ -267,7 +269,7 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_IndexedAccessNode -> {
                 assert elem.getClass() == IndexedAccessNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             case ClassIds.ID_LocalAccessNode -> {
                 assert elem.getClass() == LocalAccessNode.class;
@@ -370,7 +372,7 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_ForStepNode -> {
                 assert elem.getClass() == ForStepNode.class;
-
+                throw new UnsupportedOperationException("not implemented");
             }
             default -> throw new InternalLuaLoadingError("should not reach here: unknown IRElement class " + elem.getClass().getName());
         }
