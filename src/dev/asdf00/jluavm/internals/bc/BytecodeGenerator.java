@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.function.Supplier;
 
 public class BytecodeGenerator {
-    private static final int U_SHORT_MAX = 0x8000;
+    private static final int U_SHORT_MAX = 0xffff;
 
     private final ControlFlowGraph cfg;
     private final BitSet visited;
@@ -75,11 +75,11 @@ public class BytecodeGenerator {
     private void bcStoreObjectAndIndex(Object toStore) {
         // TODO: reuse existing constants if already part of constants array
         bcAppendInt16(constantsPtr);
-        if (constantsPtr > U_SHORT_MAX) {
-            throw new IllegalStateException("cannot have more than 32768 constants per function");
+        if (constantsPtr >= U_SHORT_MAX) {
+            throw new IllegalStateException("cannot have more than 32767 constants per function");
         }
         if (constantsPtr + 1 > constants.length) {
-            constants = Arrays.copyOf(constants, Math.min(constants.length * 2, U_SHORT_MAX));
+            constants = Arrays.copyOf(constants, Math.min(constants.length * 2, U_SHORT_MAX - 1));
         }
         constants[constantsPtr++] = toStore;
     }
