@@ -195,7 +195,12 @@ public class BytecodeGenerator {
                         processNode(indexedAccess.obj);
                         processNode(indexedAccess.key);
                         // prepare value
-                        // todo process n.expressions and adjust to 1
+                        for (var exp : n.expressions)
+                            processNode(exp);
+
+                        bcAppend(BytecodeOperations.WRAP_INTO_MULTIVAL);
+                        bcAppendInt16(n.expressions.length);
+                        bcAppend(BytecodeOperations.ADJUST_TO_ONE);
                         bcAppend(BytecodeOperations.INDEXED_SET);
                     }
                 } else {
@@ -565,12 +570,13 @@ public class BytecodeGenerator {
 
             return switch (bytecodeOp) {
                 case ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT, SHL, SHR, BOR, BXOR, BAND, DDOT, LT, LE, EQ, STACK_POP, STACK_SWAP_TOP, LUA_NOT, LOAD_NULL,
-                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN -> new BytecodeInfo(name, 1); // no args at all
+                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN, ADJUST_TO_ONE ->
+                        new BytecodeInfo(name, 1); // no args at all
                 case STACK_SHUFFLE_DOWN, BRANCH_IF_TRUTHY_PEEK, BRANCH_IF_FALSY_PEEK, BRANCH_IF_FALSY, LOAD_CONSTANT, RAISE_ERROR, LOAD_LOCAL,
                      WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE -> new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
 
                 // placeholder because not implemented yet
-                case ADJUST_TO_ONE, ADJUST_TO_VAR, INDEXED_GET -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
+                case ADJUST_TO_VAR, INDEXED_GET -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
                 default -> throw new IllegalStateException("Unexpected bytecode value '%s' at ptr=%s".formatted(bytecodeOp, _bcPtr));
             };
         }
