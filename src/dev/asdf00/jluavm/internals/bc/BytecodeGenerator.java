@@ -176,7 +176,8 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_LocalDeclarationNode -> {
                 assert elem.getClass() == LocalDeclarationNode.class;
-                throw new UnsupportedOperationException("not implemented");
+//                throw new UnsupportedOperationException("not implemented");
+                // TODO could maybe add a sanity check such that we only allow emitting a variable-access after we have declared it maybe?
             }
             case ClassIds.ID_AssignmentNode -> {
                 assert elem.getClass() == AssignmentNode.class;
@@ -186,10 +187,15 @@ public class BytecodeGenerator {
                     // single
                     if (n.locations[0] instanceof LocalAccessNode localAccess) {
                         // local
-                        // todo process n.expressions and adjust to 1
+                        for (var exp : n.expressions)
+                            processNode(exp);
+
+                        bcAppend(BytecodeOperations.WRAP_INTO_MULTIVAL);
+                        bcAppendInt16(n.expressions.length);
+                        bcAppend(BytecodeOperations.ADJUST_TO_ONE);
                         bcAppend(BytecodeOperations.STORE_LOCAL);
-                        bcAppendInt16(0); // TODO replace with local slot idx
-                        throw new UnsupportedOperationException("not implemented");
+                        var localSlot = localAccess.local.getVariable().getPositionInFrame();
+                        bcAppendInt16(localSlot);
                     } else if (n.locations[0] instanceof IndexedAccessNode indexedAccess) {
                         // indexed
                         // prepare target
@@ -229,7 +235,9 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_ToNumberOrFailNode -> {
                 assert elem.getClass() == ToNumberOrFailNode.class;
-                throw new UnsupportedOperationException("not implemented");
+                var n = ((ToNumberOrFailNode) elem);
+                processNode(n.value);
+                bcOperationWithSingleObjectArg(BytecodeOperations.TO_NUMBER_OR_FAIL, n.failFormat);
             }
             case ClassIds.ID_FunctionCallNode -> {
                 assert elem.getClass() == FunctionCallNode.class;
@@ -269,7 +277,10 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_IndexedAccessNode -> {
                 assert elem.getClass() == IndexedAccessNode.class;
-                throw new UnsupportedOperationException("not implemented");
+                var n = ((IndexedAccessNode) elem);
+                processNode(n.obj);
+                processNode(n.key);
+                bcAppend(BytecodeOperations.INDEXED_GET);
             }
             case ClassIds.ID_LocalAccessNode -> {
                 assert elem.getClass() == LocalAccessNode.class;
@@ -372,6 +383,7 @@ public class BytecodeGenerator {
             }
             case ClassIds.ID_ForStepNode -> {
                 assert elem.getClass() == ForStepNode.class;
+                var n = ((ForStepNode) elem);
                 throw new UnsupportedOperationException("not implemented");
             }
             default -> throw new InternalLuaLoadingError("should not reach here: unknown IRElement class " + elem.getClass().getName());
@@ -541,6 +553,12 @@ public class BytecodeGenerator {
          * The created table is pushed onto the stack.
          */
         public static final byte NEW_TABLE = 42;
+        /**
+         * Layout [opcode, int16 constPtr]. Pops the top value X and tries to convert it to a number.
+         * If this fails, an error is thrown using constants[constPtr] as a format.
+         * On success, the converted value is pushed to the stack. On error the old value may still be on the stack.
+         */
+        public static final byte TO_NUMBER_OR_FAIL = 43;
 
         private static HashMap<Byte, String> _bytecodeToNameMap = null;
 
@@ -572,13 +590,14 @@ public class BytecodeGenerator {
 
             return switch (bytecodeOp) {
                 case ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT, SHL, SHR, BOR, BXOR, BAND, DDOT, LT, LE, EQ, STACK_POP, STACK_SWAP_TOP, LUA_NOT, LOAD_NULL,
-                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN, ADJUST_TO_ONE ->
+                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN, ADJUST_TO_ONE, INDEXED_GET ->
                         new BytecodeInfo(name, 1); // no args at all
                 case STACK_SHUFFLE_DOWN, BRANCH_IF_TRUTHY_PEEK, BRANCH_IF_FALSY_PEEK, BRANCH_IF_FALSY, LOAD_CONSTANT, RAISE_ERROR, LOAD_LOCAL,
-                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE -> new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
+                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE, TO_NUMBER_OR_FAIL ->
+                        new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
 
                 // placeholder because not implemented yet
-                case ADJUST_TO_VAR, INDEXED_GET -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
+                case ADJUST_TO_VAR -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
                 default -> throw new IllegalStateException("Unexpected bytecode value '%s' at ptr=%s".formatted(bytecodeOp, _bcPtr));
             };
         }
