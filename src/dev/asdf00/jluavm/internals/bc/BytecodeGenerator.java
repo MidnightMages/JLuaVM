@@ -384,7 +384,23 @@ public class BytecodeGenerator {
             case ClassIds.ID_ForStepNode -> {
                 assert elem.getClass() == ForStepNode.class;
                 var n = ((ForStepNode) elem);
-                throw new UnsupportedOperationException("not implemented");
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL, n.controlVar);
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL, n.upperBound);
+                bcOperationWithSingleObjectArg(BytecodeOperations.LOAD_LOCAL, n.step);
+                // stack: ctrl, bound, step
+                bcAppend(BytecodeOperations.FOR_STEP);
+                // stack: continue?, nuCtrl
+                bcAppend(BytecodeOperations.STORE_LOCAL);
+                var localSlot = n.controlVar.getVariable().getPositionInFrame();
+                bcAppendInt16(localSlot);
+                // stack: continue?
+            }
+            case ClassIds.ID_ForSetupNode -> {
+                assert elem.getClass() == ForSetupNode.class;
+                var n = ((ForSetupNode) elem);
+                bcAppend(BytecodeOperations.FOR_SETUP);
+                bcAppendInt16(n.controlVar.getVariable().getPositionInFrame());
+                bcAppendInt16(n.step.getVariable().getPositionInFrame());
             }
             default -> throw new InternalLuaLoadingError("should not reach here: unknown IRElement class " + elem.getClass().getName());
         }
@@ -559,6 +575,17 @@ public class BytecodeGenerator {
          * On success, the converted value is pushed to the stack. On error the old value may still be on the stack.
          */
         public static final byte TO_NUMBER_OR_FAIL = 43;
+        /**
+         * Signature: (ctrl, bound, step) -> (nuCtrl, boolean).
+         * Calculates the step and if the loop should be continued. Overflows break integer loops.
+         */
+        public static final byte FOR_STEP = 44;
+        /**
+         * Signature: void -> void.
+         * Layout [opcode, int16 ctrlIdx, int16 stepIdx].
+         * If both locals contain integers, nothing happens, else both are converted to floats.
+         */
+        public static final byte FOR_SETUP= 45;
 
         private static HashMap<Byte, String> _bytecodeToNameMap = null;
 

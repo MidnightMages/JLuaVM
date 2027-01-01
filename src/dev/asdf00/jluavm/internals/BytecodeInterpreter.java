@@ -9,6 +9,7 @@ import dev.asdf00.jluavm.runtime.types.LuaMetaObject.MetaKey;
 import dev.asdf00.jluavm.runtime.types.LuaTable;
 
 import java.util.ArrayList;
+import java.util.Map;
 
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.hasMeta;
 import static dev.asdf00.jluavm.utils.LuaObjectHelpers.isTruthy;
@@ -199,11 +200,12 @@ public class BytecodeInterpreter {
                 case BytecodeOperations.LOAD_LOCAL -> {
                     var constIdx = getBcInt16(bc, bcIdx + 1);
                     bcIdx += 3;
-                    stack[++sp] = ((IRElement.LocalAccessNode) constants[constIdx]).local.getVariable(); // TODO get the actual value as this is likely wrong
+                    stack[++sp] = locals[constIdx];
                 }
                 case BytecodeOperations.STORE_LOCAL -> {
-                    //((IRElement.AssignmentNode) constants[bcIdx++]).something = stack[sp--]; // TODO implement properly
-                    throw new IllegalStateException("not implemented");
+                    var constIdx = getBcInt16(bc, bcIdx + 1);
+                    bcIdx += 3;
+                    locals[constIdx] = stack[sp--];
                 }
                 case BytecodeOperations.STACK_DUP -> {
                     stack[++sp] = stack[sp];
@@ -288,6 +290,22 @@ public class BytecodeInterpreter {
                 case BytecodeOperations.JUMP_REL -> {
                     var jumpOffset = getBcInt16(bc, bcIdx + 1);
                     bcIdx += jumpOffset; // +3 would be a nop, +0 is an endless loop
+                }
+                case BytecodeOperations.FOR_STEP -> {
+                    handleForStep(stack, sp);
+                    sp = sp - 3 + 2; // pop 3 vals, push 2
+                    bcIdx++;
+                }
+                case BytecodeOperations.FOR_SETUP -> {
+                    var ctrlIdx = getBcInt16(bc, bcIdx + 1);
+                    var stepIdx = getBcInt16(bc, bcIdx + 3);
+                    var ctrl = locals[ctrlIdx];
+                    var step = locals[stepIdx];
+                    if (ctrl instanceof Long lctrl && step instanceof Double) {
+                        locals[ctrlIdx] = lctrl.doubleValue();
+                    } else if (ctrl instanceof Double && step instanceof Long lstep) {
+                        locals[stepIdx] = lstep.doubleValue();
+                    }
                 }
 //                case 1 -> {
 //                    // example Call
@@ -968,6 +986,54 @@ public class BytecodeInterpreter {
                 stack[++sp] = attemptMetaCall(MetaKey.BNOT, a, a);
             } else {
                 throw LuaError.unaryOpType(resolveSourcePos(-1), MetaKey.BNOT, a);
+            }
+        }
+    }
+
+    private static void handleForStep(Object[] stack, int sp) {
+        var ctrl = stack[sp--];
+        var bound = stack[sp--];
+        var step = stack[sp--];
+        if (ctrl instanceof Long) {
+            assert bound instanceof Long;
+            assert step instanceof Long;
+            long lctrl = (Long) ctrl;
+            long lstep = (Long) step;
+            try {
+                long nuCtrl = Math.addExact(lctrl, lstep);
+                stack[++sp] = nuCtrl;
+                if (bound instanceof Long lbound) {
+                    stack[++sp] = lstep > 0
+                            ? nuCtrl <= lbound // counting upwards
+                            : nuCtrl >= lbound; // counting downwards
+                } else {
+                    assert bound instanceof Double;
+                    double dbound = (Double) bound;
+                    stack[++sp] = lstep > 0
+                            ? nuCtrl <= dbound // counting upwards
+                            : nuCtrl >= dbound; // counting downwards
+                }
+            } catch (ArithmeticException ignored) {
+                stack[++sp] = lctrl + lstep;
+                stack[++sp] = false;
+            }
+        } else {
+            assert ctrl instanceof Double;
+            assert step instanceof Double;
+            double dctrl = (Double) ctrl;
+            double dstep = (Double) step;
+            double nuCtrl = dctrl + dstep;
+            stack[++sp] = nuCtrl;
+            if (bound instanceof Long lbound) {
+                stack[++sp] = dstep > 0
+                        ? nuCtrl <= lbound // counting upwards
+                        : nuCtrl >= lbound; // counting downwards
+            } else {
+                assert bound instanceof Double;
+                double dbound = (Double) bound;
+                stack[++sp] = dstep > 0
+                        ? nuCtrl <= dbound // counting upwards
+                        : nuCtrl >= dbound; // counting downwards
             }
         }
     }

@@ -330,6 +330,18 @@ public abstract sealed class IRElement {
         }
     }
 
+    public static final class ForSetupNode extends IRElement {
+        public final LocalVariableAccessor controlVar;
+        public final LocalVariableAccessor step;
+
+        public ForSetupNode(Position pos, LocalVariableAccessor controlVar, LocalVariableAccessor step) {
+            super(pos, ID_ForSetupNode);
+            controlVar.getVariable().setWritten(pos);
+            this.controlVar = controlVar;
+            this.step = step;
+        }
+    }
+
     public static final class ClassIds {
         public static final int ID_ErrorNode = 0;
         public static final int ID_LocalDeclarationNode = 1;
@@ -351,5 +363,6 @@ public abstract sealed class IRElement {
         public static final int ID_ConstantNode = 17;
         public static final int ID_TableConstructionNode = 18;
         public static final int ID_ForStepNode = 19;
+        public static final int ID_ForSetupNode = 20;
     }
 }

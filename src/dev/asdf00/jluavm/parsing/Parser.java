@@ -290,6 +290,7 @@ public final class Parser {
                           local _internalControl = tonumber(initialValue)
                           local _upperBound = tonumber(upperBound)
                           local _step = tonumber(step)
+                          setupFor(_internalControl, _step)
                           if _step == 0 then
                             error("'for' step is zero")
                           end
@@ -318,6 +319,7 @@ public final class Parser {
                     cb.statement(new AssignmentNode(_pos,
                             new LocalAccessNode(_pos, _step),
                             new ToNumberOrFailNode(_pos, step, "Bad 'for' step (number expected, got %s)")));
+                    cb.statement(new ForSetupNode(_pos, _internalControl, _step));
                     cb.branch(new BinaryOperationNode(_pos, EQ,
                             new LocalAccessNode(_pos, _step),
                             ConstantNode.ofInteger(_pos, 0)));
