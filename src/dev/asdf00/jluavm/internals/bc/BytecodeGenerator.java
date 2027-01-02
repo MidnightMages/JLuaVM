@@ -585,7 +585,7 @@ public class BytecodeGenerator {
          * Layout [opcode, int16 ctrlIdx, int16 stepIdx].
          * If both locals contain integers, nothing happens, else both are converted to floats.
          */
-        public static final byte FOR_SETUP= 45;
+        public static final byte FOR_SETUP = 45;
 
         private static HashMap<Byte, String> _bytecodeToNameMap = null;
 
@@ -615,13 +615,23 @@ public class BytecodeGenerator {
                 return "%s %s".formatted(name, shortArg);
             };
 
+            Supplier<String> nameInlineInt16x2 = () -> {
+                var bcIdx = bcPtrRef[0];
+                var shortArg = (short) ((bc[bcIdx] & 0xFF) | ((bc[bcIdx + 1] & 0xFF) << 8));
+                bcPtrRef[0] += 2;
+                bcIdx = bcPtrRef[0];
+                var shortArg2 = (short) ((bc[bcIdx] & 0xFF) | ((bc[bcIdx + 1] & 0xFF) << 8));
+                bcPtrRef[0] += 2;
+                return "%s %s %s".formatted(name, shortArg, shortArg2);
+            };
+
             return switch (bytecodeOp) {
                 case ADD, SUB, MULT, DIV, IDIV, MOD, EXPONENT, SHL, SHR, BOR, BXOR, BAND, DDOT, LT, LE, EQ, STACK_POP, STACK_SWAP_TOP, LUA_NOT, LOAD_NULL,
-                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN, ADJUST_TO_ONE, INDEXED_GET ->
+                     STACK_DUP, LUA_LEN, UNARY_SUB, UNARY_BIT_NEG, STACK_CLEAR, INDEXED_SET, RETURN, ADJUST_TO_ONE, INDEXED_GET, FOR_STEP ->
                         new BytecodeInfo(name, 1); // no args at all
                 case STACK_SHUFFLE_DOWN, BRANCH_IF_TRUTHY_PEEK, BRANCH_IF_FALSY_PEEK, BRANCH_IF_FALSY, LOAD_CONSTANT, RAISE_ERROR, LOAD_LOCAL,
-                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE, TO_NUMBER_OR_FAIL ->
-                        new BytecodeInfo(nameInlineInt16.get(), 3); // 1x int16ArgInline
+                     WRAP_INTO_MULTIVAL, JUMP_REL, STORE_LOCAL, CALL_FUNC, NEW_TABLE, TO_NUMBER_OR_FAIL -> new BytecodeInfo(nameInlineInt16.get(), 3);
+                case FOR_SETUP -> new BytecodeInfo(nameInlineInt16x2.get(), 5); // 2x int16ArgInline
 
                 // placeholder because not implemented yet
                 case ADJUST_TO_VAR -> new BytecodeInfo(name + "(UNKNOWN SIZE YMMV)", 1);
